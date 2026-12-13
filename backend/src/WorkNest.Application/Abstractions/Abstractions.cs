@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using WorkNest.Domain.Tenancy;
+using WorkNest.Domain.Work;
 
 namespace WorkNest.Application.Abstractions;
 
@@ -14,8 +15,15 @@ public interface IAppDbContext
     DbSet<Invitation> Invitations { get; }
     DbSet<Team> Teams { get; }
     DbSet<TeamMember> TeamMembers { get; }
+    DbSet<Project> Projects { get; }
+    DbSet<WorkItem> WorkItems { get; }
+    DbSet<Comment> Comments { get; }
+    DbSet<ActivityEntry> Activity { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Atomically reserves the next item number of a project of the current workspace.</summary>
+    Task<int> ReserveItemNumberAsync(Guid projectId, CancellationToken cancellationToken = default);
 }
 
 public interface ICurrentUser

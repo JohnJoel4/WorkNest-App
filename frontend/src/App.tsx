@@ -3,6 +3,8 @@ import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './auth/useAuth'
 import { AcceptInvitationPage, ProfilePage } from './pages/AccountPages'
 import { ConfirmEmailPage, ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage } from './pages/AuthPages'
+import { ItemPage } from './pages/ItemPage'
+import { ProjectPage, ProjectsPage, WorkSearchPage } from './pages/ProjectPages'
 import { DevMailboxPage } from './pages/DevMailboxPage'
 import {
   MembersPage,
@@ -55,6 +57,11 @@ export function AppRoutes() {
         <Route path="invitations/accept" element={<AcceptInvitationPage />} />
         <Route path="w/:workspaceId" element={<WorkspaceLayout />}>
           <Route index element={<OverviewPage />} />
+          <Route path="projects" element={<ProjectsPage />} />
+          <Route path="projects/:projectId" element={<ProjectPage />} />
+          <Route path="items/:itemId" element={<ItemPage />} />
+          <Route path="work" element={<WorkSearchPage />} />
+          <Route path="mine" element={<WorkSearchPage mine />} />
           <Route path="members" element={<MembersPage />} />
           <Route path="teams" element={<TeamsPage />} />
           <Route path="settings" element={<WorkspaceSettingsPage />} />

@@ -12,3 +12,22 @@ export interface Invitation { id: string; email: string; role: Role; createdAt: 
 export interface Team { id: string; name: string; description: string | null; memberIds: string[]; createdAt: string }
 export interface InvitationPreview { workspaceName: string; email: string; role: Role }
 export interface DevEmail { id: string; to: string; subject: string; body: string; createdAt: string }
+
+export type ItemType = 'Task' | 'Bug' | 'Story'
+export type ItemStatus = 'Todo' | 'InProgress' | 'InReview' | 'Done'
+export type PriorityLevel = 'Low' | 'Medium' | 'High' | 'Urgent'
+export const ITEM_TYPES: ItemType[] = ['Task', 'Bug', 'Story']
+export const STATUSES: ItemStatus[] = ['Todo', 'InProgress', 'InReview', 'Done']
+export const PRIORITIES: PriorityLevel[] = ['Low', 'Medium', 'High', 'Urgent']
+export const STATUS_LABEL: Record<ItemStatus, string> = { Todo: 'To do', InProgress: 'In progress', InReview: 'In review', Done: 'Done' }
+
+export interface Project { id: string; key: string; name: string; description: string | null; status: 'Active' | 'Archived'; openItems: number; totalItems: number; createdAt: string }
+export interface WorkItem {
+  id: string; projectId: string; projectKey: string; number: number; key: string; type: ItemType; title: string
+  status: ItemStatus; priority: PriorityLevel; assigneeId: string | null; assigneeName: string | null; reporterId: string
+  parentId: string | null; dueDate: string | null; subtaskCount: number; subtasksDone: number; createdAt: string; updatedAt: string
+}
+export interface WorkItemDetail { item: WorkItem; description: string | null; reporterName: string | null; parent: WorkItem | null; subtasks: WorkItem[] }
+export interface Paged<T> { items: T[]; total: number; page: number; pageSize: number }
+export interface CommentDto { id: string; workItemId: string; authorId: string; authorName: string; body: string; createdAt: string; editedAt: string | null }
+export interface ActivityDto { id: string; workItemId: string; itemKey: string; actorId: string; actorName: string; kind: string; detail: string | null; createdAt: string }

@@ -122,3 +122,11 @@ Every gate ends with a pull request (or an update to the open one) and a written
 Delivered: registration with email confirmation, cookie sessions with CSRF protection, lockout and rate limiting, password reset and change, sign out everywhere, profile; workspaces, members, role rules (Owner, Admin, Member, Guest), last-owner protection, invitations (hashed single-use tokens), teams; tenant isolation through global query filters and 404 for non-members; React screens for all of it; initial EF Core migration.
 
 Verified locally: backend 42 tests (15 unit, 5 architecture, 22 integration against PostgreSQL 16), frontend 7 tests plus lint, typecheck and build, and a real-browser run through register, confirm, sign in, create workspace and team, and sign out. Known limits: the dev mailbox replaces a real email provider (ADR 0007); no MFA yet (Tier B).
+
+## Milestone 2 status: projects and work management
+
+Delivered: projects with per-workspace keys (WEB-12 style item keys, atomically numbered), archive and delete; work items (task, bug, story) with status, priority, assignee, due date, one level of subtasks with roll-up counts; comments (author edit, author or admin delete); append-only activity history per item and project; search by text or key; filters by status, type, priority and assignee; sorting by priority, status, due date, title, number, created and updated; paging; list and board views; "My work" and "All work" pages; archived projects are read-only.
+
+Authorization: Guests read; Members create and edit items and comment; Members delete only items they reported; Admins manage projects and delete any item or comment. Every table carries `workspace_id` with composite foreign keys, so an item can never reference a project, parent or assignee of another workspace.
+
+Verified locally: backend: 52 tests (10 new integration tests for this milestone, 32 integration in total) against PostgreSQL, 11 frontend tests, and a real-browser run through project and item creation, status change, subtask, comment, board move, search and key lookup. Known limits: no drag and drop on the board (status is changed with a selector), no attachments (excluded by decision), no @mentions or notifications yet (Milestone 3).
