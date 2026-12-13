@@ -73,6 +73,7 @@ public sealed class MemberService(IAppDbContext db, IUserDirectory users, Worksp
         var workspaceId = access.WorkspaceId;
         var userId = membership.UserId;
         await db.TeamMembers.Where(t => t.WorkspaceId == workspaceId && t.UserId == userId).ExecuteDeleteAsync(ct);
+        await db.WorkItems.Where(i => i.WorkspaceId == workspaceId && i.AssigneeId == userId).ExecuteUpdateAsync(s => s.SetProperty(i => i.AssigneeId, (Guid?)null), ct);
         db.Memberships.Remove(membership);
         await db.SaveChangesAsync(ct);
     }

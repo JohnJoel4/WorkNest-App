@@ -104,6 +104,7 @@ app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Con
 var api = app.MapGroup("/api/v1");
 api.MapAuthEndpoints();
 api.MapWorkspaceEndpoints();
+api.MapWorkEndpoints();
 api.MapInvitationEndpoints();
 if (app.Environment.IsDevelopment())
 {

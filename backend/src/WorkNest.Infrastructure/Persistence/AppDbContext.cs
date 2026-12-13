@@ -1,9 +1,11 @@
 using System.Reflection;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using WorkNest.Application.Abstractions;
 using WorkNest.Domain;
 using WorkNest.Domain.Tenancy;
+using WorkNest.Domain.Work;
 using WorkNest.Infrastructure.Email;
 using WorkNest.Infrastructure.Identity;
 
@@ -17,6 +19,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     public DbSet<Invitation> Invitations { get; set; } = null!;
     public DbSet<Team> Teams { get; set; } = null!;
     public DbSet<TeamMember> TeamMembers { get; set; } = null!;
+    public DbSet<Project> Projects { get; set; } = null!;
+    public DbSet<WorkItem> WorkItems { get; set; } = null!;
+    public DbSet<Comment> Comments { get; set; } = null!;
+    public DbSet<ActivityEntry> Activity { get; set; } = null!;
     public DbSet<DevEmail> DevEmails { get; set; } = null!;
 
     /// <summary>Evaluated per query by the global filter. Guid.Empty matches nothing, so a missing tenant fails closed.</summary>
@@ -49,6 +55,30 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     {
         GuardTenantWrites();
         return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public async Task<int> ReserveItemNumberAsync(Guid projectId, CancellationToken cancellationToken = default)
+    {
+        var workspaceId = tenant.WorkspaceId ?? throw new InvalidOperationException("No workspace in context.");
+        var connection = Database.GetDbConnection();
+        if (connection.State != System.Data.ConnectionState.Open)
+        {
+            await connection.OpenAsync(cancellationToken);
+        }
+
+        await using var command = connection.CreateCommand();
+        command.Transaction = Database.CurrentTransaction?.GetDbTransaction();
+        command.CommandText = "UPDATE projects SET next_number = next_number + 1 WHERE id = @id AND workspace_id = @ws RETURNING next_number - 1";
+        foreach (var (name, value) in new[] { ("id", projectId), ("ws", workspaceId) })
+        {
+            var parameter = command.CreateParameter();
+            parameter.ParameterName = name;
+            parameter.Value = value;
+            command.Parameters.Add(parameter);
+        }
+
+        var result = await command.ExecuteScalarAsync(cancellationToken);
+        return result is int number ? number : throw new InvalidOperationException("Project not found in this workspace.");
     }
 
     /// <summary>Prevents writing tenant-owned rows into another workspace than the one in context.</summary>

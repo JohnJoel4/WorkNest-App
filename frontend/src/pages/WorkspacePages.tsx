@@ -58,6 +58,9 @@ export function WorkspaceLayout() {
       <h1>{data.name} <span className="badge">{data.role}</span></h1>
       <nav className="tabs" aria-label="Workspace">
         <NavLink to="." end>Overview</NavLink>
+        <NavLink to="projects">Projects</NavLink>
+        <NavLink to="mine">My work</NavLink>
+        <NavLink to="work">All work</NavLink>
         <NavLink to="members">Members</NavLink>
         <NavLink to="teams">Teams</NavLink>
         {atLeast(data.role, 'Admin') && <NavLink to="settings">Settings</NavLink>}

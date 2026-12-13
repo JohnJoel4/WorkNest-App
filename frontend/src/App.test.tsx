@@ -127,3 +127,71 @@ describe('workspace members', () => {
     expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
   })
 })
+
+describe('work management', () => {
+  const ws = { id: 'w1', name: 'Acme', slug: 'acme', role: 'Member', createdAt: '2026-01-01T00:00:00Z' }
+  const item = (over: Record<string, unknown>) => ({
+    id: 'i1', projectId: 'p1', projectKey: 'WN', number: 1, key: 'WN-1', type: 'Task', title: 'Write docs', status: 'Todo', priority: 'High',
+    assigneeId: null, assigneeName: null, reporterId: 'u1', parentId: null, dueDate: null, subtaskCount: 0, subtasksDone: 0,
+    createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', ...over,
+  })
+  const project = { id: 'p1', key: 'WN', name: 'Website', description: null, status: 'Active', openItems: 1, totalItems: 1, createdAt: '2026-01-01T00:00:00Z' }
+
+  function seed(role = 'Member', status = 'Active') {
+    routes['GET /api/v1/auth/me'] = () => ({ body: me })
+    routes['GET /api/v1/workspaces/w1'] = () => ({ body: { ...ws, role } })
+    routes['GET /api/v1/workspaces/w1/members'] = () => ({ body: [] })
+    routes['GET /api/v1/workspaces/w1/projects/p1'] = () => ({ body: { ...project, status } })
+  }
+
+  it('lists items with filters sent to the API and lets members add items', async () => {
+    seed()
+    const seen: string[] = []
+    routes['GET /api/v1/workspaces/w1/projects/p1/items?sort=created&dir=desc&page=1'] = () => { seen.push('all'); return { body: { items: [item({})], total: 1, page: 1, pageSize: 25 } } }
+    routes['GET /api/v1/workspaces/w1/projects/p1/items?status=Done&sort=created&dir=desc&page=1'] = () => { seen.push('done'); return { body: { items: [], total: 0, page: 1, pageSize: 25 } } }
+    routes['POST /api/v1/workspaces/w1/projects/p1/items'] = () => ({ status: 201, body: item({}) })
+    renderAt('/w/w1/projects/p1')
+    expect(await screen.findByRole('link', { name: 'WN-1' })).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Status filter'), 'Done')
+    expect(await screen.findByText('No work items match.')).toBeInTheDocument()
+    expect(seen).toEqual(['all', 'done'])
+
+    await userEvent.type(screen.getByLabelText('New work item'), 'Ship it')
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(calls.some((c) => c.key === 'POST /api/v1/workspaces/w1/projects/p1/items')).toBe(true))
+    const body = JSON.parse(calls.find((c) => c.key.startsWith('POST /api/v1/workspaces/w1/projects/p1/items'))!.init!.body as string)
+    expect(body).toMatchObject({ title: 'Ship it', type: 'Task', priority: 'Medium', assigneeId: null })
+  })
+
+  it('hides creation controls for guests and archived projects', async () => {
+    seed('Guest')
+    routes['GET /api/v1/workspaces/w1/projects/p1/items?sort=created&dir=desc&page=1'] = () => ({ body: { items: [item({})], total: 1, page: 1, pageSize: 25 } })
+    renderAt('/w/w1/projects/p1')
+    await screen.findByRole('link', { name: 'WN-1' })
+    expect(screen.queryByLabelText('New work item')).not.toBeInTheDocument()
+  })
+
+  it('shows archived projects as read-only', async () => {
+    seed('Admin', 'Archived')
+    routes['GET /api/v1/workspaces/w1/projects/p1/items?sort=created&dir=desc&page=1'] = () => ({ body: { items: [], total: 0, page: 1, pageSize: 25 } })
+    renderAt('/w/w1/projects/p1')
+    expect(await screen.findByText('This project is archived and read-only.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('New work item')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Unarchive' })).toBeInTheDocument()
+  })
+
+  it('updates the status of an item from its detail page', async () => {
+    seed()
+    const detail = { item: item({}), description: 'Details', reporterName: 'Ada', parent: null, subtasks: [] }
+    routes['GET /api/v1/workspaces/w1/items/i1'] = () => ({ body: detail })
+    routes['GET /api/v1/workspaces/w1/items/i1/comments'] = () => ({ body: [{ id: 'c1', workItemId: 'i1', authorId: 'u1', authorName: 'Ada', body: 'Looks good', createdAt: '2026-01-01T00:00:00Z', editedAt: null }] })
+    routes['GET /api/v1/workspaces/w1/items/i1/activity'] = () => ({ body: [{ id: 'a1', workItemId: 'i1', itemKey: 'WN-1', actorId: 'u1', actorName: 'Ada', kind: 'status_changed', detail: 'Todo → Done', createdAt: '2026-01-01T00:00:00Z' }] })
+    routes['PATCH /api/v1/workspaces/w1/items/i1'] = () => ({ body: item({ status: 'Done' }) })
+    renderAt('/w/w1/items/i1')
+    expect(await screen.findByText('Looks good')).toBeInTheDocument()
+    expect(screen.getByText(/changed status: Todo → Done/)).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Status'), 'Done')
+    await waitFor(() => expect(calls.some((c) => c.key === 'PATCH /api/v1/workspaces/w1/items/i1')).toBe(true))
+    expect(JSON.parse(calls.find((c) => c.key.startsWith('PATCH'))!.init!.body as string)).toEqual({ status: 'Done' })
+  })
+})
