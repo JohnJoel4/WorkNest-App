@@ -358,6 +358,21 @@ describe('app shell', () => {
     expect(localStorage.getItem('wn.sidebar')).toBe('collapsed')
   })
 
+  it('switches between light and dark mode and remembers the choice', async () => {
+    setup('Admin')
+    document.documentElement.setAttribute('data-theme', 'light')
+    renderAt('/w/w1')
+    const toggle = await screen.findByRole('button', { name: 'Dark mode' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(toggle)
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+    expect(localStorage.getItem('wn.theme')).toBe('dark')
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(toggle)
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light')
+    expect(localStorage.getItem('wn.theme')).toBe('light')
+  })
+
   it('shows an empty-state hint instead of blank panels on a new workspace', async () => {
     setup('Admin')
     renderAt('/w/w1')
