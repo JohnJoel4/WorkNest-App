@@ -41,6 +41,9 @@ public class WorkItem : ITenantOwned
     public DateOnly? DueDate { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>Set when the item enters Done and cleared when it is reopened; feeds completion reporting.</summary>
+    public DateTimeOffset? CompletedAt { get; set; }
 }
 
 public class Comment : ITenantOwned
@@ -67,4 +70,20 @@ public class ActivityEntry : ITenantOwned
     public string Kind { get; set; } = string.Empty;
     public string? Detail { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>An in-app notification for one workspace member.</summary>
+public class Notification : ITenantOwned
+{
+    public Guid Id { get; set; }
+    public Guid WorkspaceId { get; set; }
+    public Guid UserId { get; set; }
+    public Guid? ActorId { get; set; }
+    public Guid WorkItemId { get; set; }
+
+    /// <summary>assigned, commented or status_changed.</summary>
+    public string Kind { get; set; } = string.Empty;
+    public string Message { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? ReadAt { get; set; }
 }

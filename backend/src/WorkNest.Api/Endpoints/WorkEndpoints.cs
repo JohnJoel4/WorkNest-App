@@ -25,6 +25,20 @@ public static class WorkEndpoints
         });
         ws.MapGet("/projects/{projectId:guid}/activity", (Guid projectId, WorkItemService s, CancellationToken ct) => s.ActivityAsync(null, projectId, 50, ct));
 
+        ws.MapGet("/dashboard", (Guid? projectId, DashboardService s, CancellationToken ct) => s.GetAsync(projectId, ct));
+
+        ws.MapGet("/notifications", (bool? unread, NotificationService s, CancellationToken ct) => s.ListAsync(unread == true, 50, ct));
+        ws.MapPost("/notifications/{id:guid}/read", async (Guid id, NotificationService s, CancellationToken ct) =>
+        {
+            await s.MarkReadAsync(id, ct);
+            return Results.NoContent();
+        });
+        ws.MapPost("/notifications/read-all", async (NotificationService s, CancellationToken ct) =>
+        {
+            await s.MarkAllReadAsync(ct);
+            return Results.NoContent();
+        });
+
         ws.MapGet("/items", (HttpContext http, WorkItemService s, CancellationToken ct) => s.SearchAsync(ParseQuery(http.Request.Query, null), ct));
         ws.MapGet("/projects/{projectId:guid}/items", (Guid projectId, HttpContext http, WorkItemService s, CancellationToken ct) =>
             s.SearchAsync(ParseQuery(http.Request.Query, projectId), ct));

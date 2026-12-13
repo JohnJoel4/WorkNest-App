@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink, Navigate, Outlet, useNavigate, useParams } from 'react-router'
+import { useUnread } from './useUnread'
 import { useWorkspace, type WorkspaceCtx } from './useWorkspace'
 import { del, get, patch, post, put } from '../api/client'
 import { atLeast, canManage, ROLES, type Invitation, type Member, type Role, type Team, type Workspace } from '../api/types'
@@ -51,6 +52,8 @@ export function WorkspacesPage() {
 export function WorkspaceLayout() {
   const { workspaceId } = useParams()
   const { data, error, reload } = useLoad(() => get<Workspace>(`/workspaces/${workspaceId}`), [workspaceId])
+  const [inboxTick, setInboxTick] = useState(0)
+  const unread = useUnread(workspaceId ?? '', inboxTick)
   if (error) return <Navigate to="/" replace />
   if (!data) return <main className="page"><p className="muted">Loading…</p></main>
   return (
@@ -58,6 +61,7 @@ export function WorkspaceLayout() {
       <h1>{data.name} <span className="badge">{data.role}</span></h1>
       <nav className="tabs" aria-label="Workspace">
         <NavLink to="." end>Overview</NavLink>
+        <NavLink to="inbox">Inbox{unread > 0 && <span className="count" aria-label={`${unread} unread`}>{unread}</span>}</NavLink>
         <NavLink to="projects">Projects</NavLink>
         <NavLink to="mine">My work</NavLink>
         <NavLink to="work">All work</NavLink>
@@ -65,20 +69,7 @@ export function WorkspaceLayout() {
         <NavLink to="teams">Teams</NavLink>
         {atLeast(data.role, 'Admin') && <NavLink to="settings">Settings</NavLink>}
       </nav>
-      <Outlet context={{ workspace: data, reloadWorkspace: reload } satisfies WorkspaceCtx} />
-    </div>
-  )
-}
-
-export function OverviewPage() {
-  const { workspace } = useWorkspace()
-  const members = useLoad(() => get<Member[]>(`/workspaces/${workspace.id}/members`), [workspace.id])
-  const teams = useLoad(() => get<Team[]>(`/workspaces/${workspace.id}/teams`), [workspace.id])
-  return (
-    <div className="grid">
-      <Card title="Members"><p className="stat">{members.data?.length ?? '–'}</p></Card>
-      <Card title="Teams"><p className="stat">{teams.data?.length ?? '–'}</p></Card>
-      <Card title="Your role"><p className="stat small">{workspace.role}</p></Card>
+      <Outlet context={{ workspace: data, reloadWorkspace: reload, inboxChanged: () => setInboxTick((t) => t + 1) } satisfies WorkspaceCtx} />
     </div>
   )
 }

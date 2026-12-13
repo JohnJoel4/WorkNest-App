@@ -7,7 +7,7 @@ using WorkNest.Domain.Work;
 
 namespace WorkNest.Application.Work;
 
-public sealed class CommentService(IAppDbContext db, IUserDirectory users, WorkspaceAccess access, TimeProvider clock, WorkItemService items)
+public sealed class CommentService(IAppDbContext db, IUserDirectory users, WorkspaceAccess access, TimeProvider clock, WorkItemService items, NotificationService notifications)
 {
     public async Task<IReadOnlyList<CommentDto>> ListAsync(Guid itemId, CancellationToken ct)
     {
@@ -34,6 +34,8 @@ public sealed class CommentService(IAppDbContext db, IUserDirectory users, Works
         };
         db.Comments.Add(comment);
         items.Log(item, "commented", null);
+        var key = await (from p in db.Projects where p.Id == item.ProjectId select p.Key).FirstAsync(ct);
+        await notifications.QueueAsync(item, "commented", $"New comment on {key}-{item.Number}: {item.Title}", [item.ReporterId, item.AssigneeId], ct);
         item.UpdatedAt = comment.CreatedAt;
         await db.SaveChangesAsync(ct);
         return ToDto(comment, await users.GetAsync([comment.AuthorId], ct));

@@ -9,7 +9,7 @@ using WorkNest.Domain.Work;
 
 namespace WorkNest.Application.Work;
 
-public sealed partial class WorkItemService(IAppDbContext db, IUserDirectory users, WorkspaceAccess access, TimeProvider clock)
+public sealed partial class WorkItemService(IAppDbContext db, IUserDirectory users, WorkspaceAccess access, TimeProvider clock, NotificationService notifications)
 {
     private sealed class Row
     {
@@ -162,6 +162,7 @@ public sealed partial class WorkItemService(IAppDbContext db, IUserDirectory use
             Log(parent, "subtask_added", $"{project.Key}-{item.Number} {title}");
         }
 
+        await notifications.QueueAsync(item, "assigned", $"{project.Key}-{item.Number} was assigned to you: {title}", [item.AssigneeId], ct);
         await db.SaveChangesAsync(ct);
         return (await ToDtosAsync([new Row { Item = item, ProjectKey = project.Key }], ct))[0];
     }
@@ -188,6 +189,8 @@ public sealed partial class WorkItemService(IAppDbContext db, IUserDirectory use
         if (input.Status is { } status && status != item.Status)
         {
             Log(item, "status_changed", $"{item.Status} → {status}");
+            await notifications.QueueAsync(item, "status_changed", $"{project.Key}-{item.Number} moved to {status}: {item.Title}", [item.ReporterId, item.AssigneeId], ct);
+            item.CompletedAt = status == WorkItemStatus.Done ? clock.GetUtcNow() : null;
             item.Status = status;
         }
 
@@ -207,6 +210,7 @@ public sealed partial class WorkItemService(IAppDbContext db, IUserDirectory use
             await EnsureAssigneeAsync(assignee, ct);
             var name = (await users.GetAsync([assignee], ct)).TryGetValue(assignee, out var u) ? u.DisplayName : "Unknown";
             Log(item, "assigned", name);
+            await notifications.QueueAsync(item, "assigned", $"{project.Key}-{item.Number} was assigned to you: {item.Title}", [assignee], ct);
             item.AssigneeId = assignee;
         }
 

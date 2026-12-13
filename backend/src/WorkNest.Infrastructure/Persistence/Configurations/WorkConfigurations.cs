@@ -74,3 +74,20 @@ internal sealed class ActivityEntryConfiguration : IEntityTypeConfiguration<Acti
             .HasPrincipalKey(i => new { i.Id, i.WorkspaceId }).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notification>
+{
+    public void Configure(EntityTypeBuilder<Notification> b)
+    {
+        b.ToTable("notifications");
+        b.HasKey(n => n.Id);
+        b.Property(n => n.Kind).HasMaxLength(30).IsRequired();
+        b.Property(n => n.Message).HasMaxLength(500).IsRequired();
+        b.HasIndex(n => new { n.WorkspaceId, n.UserId, n.ReadAt, n.CreatedAt });
+        // Notifications disappear with their recipient's membership and with the work item.
+        b.HasOne<Membership>().WithMany().HasForeignKey(n => new { n.WorkspaceId, n.UserId })
+            .HasPrincipalKey(m => new { m.WorkspaceId, m.UserId }).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<WorkItem>().WithMany().HasForeignKey(n => new { n.WorkItemId, n.WorkspaceId })
+            .HasPrincipalKey(i => new { i.Id, i.WorkspaceId }).OnDelete(DeleteBehavior.Cascade);
+    }
+}

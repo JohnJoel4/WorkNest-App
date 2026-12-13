@@ -195,3 +195,39 @@ describe('work management', () => {
     expect(JSON.parse(calls.find((c) => c.key.startsWith('PATCH'))!.init!.body as string)).toEqual({ status: 'Done' })
   })
 })
+
+describe('insights', () => {
+  const ws = { id: 'w1', name: 'Acme', slug: 'acme', role: 'Member', createdAt: '2026-01-01T00:00:00Z' }
+  const dash = {
+    open: 7, done: 3, overdue: 2, dueSoon: 1, unassigned: 4, completedLast7Days: 2,
+    byStatus: [{ name: 'Todo', count: 5 }, { name: 'InProgress', count: 2 }, { name: 'InReview', count: 0 }, { name: 'Done', count: 3 }],
+    openByPriority: [{ name: 'Urgent', count: 1 }], openByType: [{ name: 'Bug', count: 1 }],
+    workload: [{ userId: null, name: 'Unassigned', open: 4 }], trend: [{ date: '2026-12-13', created: 3, completed: 1 }],
+    overdueItems: [{ id: 'i1', key: 'WN-1', title: 'Late thing', dueDate: '2026-12-01', assigneeName: null }],
+  }
+
+  it('shows dashboard figures and the unread badge', async () => {
+    routes['GET /api/v1/auth/me'] = () => ({ body: me })
+    routes['GET /api/v1/workspaces/w1'] = () => ({ body: ws })
+    routes['GET /api/v1/workspaces/w1/projects'] = () => ({ body: [] })
+    routes['GET /api/v1/workspaces/w1/dashboard'] = () => ({ body: dash })
+    routes['GET /api/v1/workspaces/w1/notifications?unread=true'] = () => ({ body: { items: [], unread: 3 } })
+    renderAt('/w/w1')
+    expect(await screen.findByText('Late thing')).toBeInTheDocument()
+    expect(screen.getAllByText('Overdue').length).toBeGreaterThan(0)
+    expect(await screen.findByLabelText('3 unread')).toBeInTheDocument()
+  })
+
+  it('marks all notifications as read', async () => {
+    routes['GET /api/v1/auth/me'] = () => ({ body: me })
+    routes['GET /api/v1/workspaces/w1'] = () => ({ body: ws })
+    routes['GET /api/v1/workspaces/w1/notifications?unread=true'] = () => ({ body: { items: [], unread: 1 } })
+    let read = false
+    routes['GET /api/v1/workspaces/w1/notifications'] = () => ({ body: { unread: read ? 0 : 1, items: [{ id: 'n1', kind: 'assigned', message: 'WN-1 was assigned to you: Fix it', workItemId: 'i1', itemKey: 'WN-1', actorName: 'Bob', createdAt: '2026-01-01T00:00:00Z', readAt: read ? '2026-01-02T00:00:00Z' : null }] } })
+    routes['POST /api/v1/workspaces/w1/notifications/read-all'] = () => { read = true; return { status: 204 } }
+    renderAt('/w/w1/inbox')
+    expect(await screen.findByText('WN-1 was assigned to you: Fix it')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Mark all as read' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Mark all as read' })).toBeDisabled())
+  })
+})

@@ -31,3 +31,14 @@ export interface WorkItemDetail { item: WorkItem; description: string | null; re
 export interface Paged<T> { items: T[]; total: number; page: number; pageSize: number }
 export interface CommentDto { id: string; workItemId: string; authorId: string; authorName: string; body: string; createdAt: string; editedAt: string | null }
 export interface ActivityDto { id: string; workItemId: string; itemKey: string; actorId: string; actorName: string; kind: string; detail: string | null; createdAt: string }
+
+export interface CountBy { name: string; count: number }
+export interface Dashboard {
+  open: number; done: number; overdue: number; dueSoon: number; unassigned: number; completedLast7Days: number
+  byStatus: CountBy[]; openByPriority: CountBy[]; openByType: CountBy[]
+  workload: { userId: string | null; name: string; open: number }[]
+  trend: { date: string; created: number; completed: number }[]
+  overdueItems: { id: string; key: string; title: string; dueDate: string; assigneeName: string | null }[]
+}
+export interface NotificationDto { id: string; kind: string; message: string; workItemId: string; itemKey: string; actorName: string | null; createdAt: string; readAt: string | null }
+export interface NotificationList { items: NotificationDto[]; unread: number }
