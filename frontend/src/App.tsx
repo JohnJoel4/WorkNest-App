@@ -6,9 +6,9 @@ import { ConfirmEmailPage, ForgotPasswordPage, LoginPage, RegisterPage, ResetPas
 import { ItemPage } from './pages/ItemPage'
 import { ProjectPage, ProjectsPage, WorkSearchPage } from './pages/ProjectPages'
 import { DevMailboxPage } from './pages/DevMailboxPage'
+import { InboxPage, OverviewPage } from './pages/InsightPages'
 import {
   MembersPage,
-  OverviewPage,
   TeamsPage,
   WorkspaceLayout,
   WorkspaceSettingsPage,
@@ -57,6 +57,7 @@ export function AppRoutes() {
         <Route path="invitations/accept" element={<AcceptInvitationPage />} />
         <Route path="w/:workspaceId" element={<WorkspaceLayout />}>
           <Route index element={<OverviewPage />} />
+          <Route path="inbox" element={<InboxPage />} />
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="projects/:projectId" element={<ProjectPage />} />
           <Route path="items/:itemId" element={<ItemPage />} />

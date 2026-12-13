@@ -23,6 +23,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     public DbSet<WorkItem> WorkItems { get; set; } = null!;
     public DbSet<Comment> Comments { get; set; } = null!;
     public DbSet<ActivityEntry> Activity { get; set; } = null!;
+    public DbSet<Notification> Notifications { get; set; } = null!;
     public DbSet<DevEmail> DevEmails { get; set; } = null!;
 
     /// <summary>Evaluated per query by the global filter. Guid.Empty matches nothing, so a missing tenant fails closed.</summary>
