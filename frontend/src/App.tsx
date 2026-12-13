@@ -1,5 +1,8 @@
-import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import { AuthProvider } from './auth/AuthContext'
+import { AppShell } from './components/AppShell'
+import { ToastProvider } from './components/toast'
+import { Loading } from './components/ui'
 import { useAuth } from './auth/useAuth'
 import { AcceptInvitationPage, ProfilePage } from './pages/AccountPages'
 import { ConfirmEmailPage, ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage } from './pages/AuthPages'
@@ -19,32 +22,19 @@ import {
 function RequireAuth() {
   const { user, loading } = useAuth()
   const location = useLocation()
-  if (loading) return <main className="page"><p className="muted">Loading…</p></main>
+  if (loading) return <main className="bare-page"><Loading /></main>
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
-  return (
-    <>
-      <TopBar />
-      <Outlet />
-    </>
-  )
+  return <Outlet />
 }
 
-function TopBar() {
-  const { user, logout } = useAuth()
-  const nav = useNavigate()
-  return (
-    <header className="topbar">
-      <Link to="/" className="brand">WorkNest</Link>
-      <nav>
-        <Link to="/profile">{user?.displayName}</Link>
-        <button className="link" onClick={() => void logout().then(() => nav('/login'))}>Sign out</button>
-      </nav>
-    </header>
-  )
+/** Frame for pages that are not inside a workspace (workspace list, profile, invitations). */
+function GlobalLayout() {
+  return <AppShell><Outlet /></AppShell>
 }
 
 export function AppRoutes() {
   return (
+    <ToastProvider>
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
@@ -53,9 +43,11 @@ export function AppRoutes() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       {import.meta.env.DEV && <Route path="/dev/mailbox" element={<DevMailboxPage />} />}
       <Route element={<RequireAuth />}>
-        <Route index element={<WorkspacesPage />} />
-        <Route path="profile" element={<ProfilePage />} />
-        <Route path="invitations/accept" element={<AcceptInvitationPage />} />
+        <Route element={<GlobalLayout />}>
+          <Route index element={<WorkspacesPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="invitations/accept" element={<AcceptInvitationPage />} />
+        </Route>
         <Route path="w/:workspaceId" element={<WorkspaceLayout />}>
           <Route index element={<OverviewPage />} />
           <Route path="inbox" element={<InboxPage />} />
@@ -72,6 +64,7 @@ export function AppRoutes() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </ToastProvider>
   )
 }
 
