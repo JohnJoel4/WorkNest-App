@@ -154,13 +154,35 @@ function ItemTable({ data, workspaceId, hint }: { data: Paged<WorkItem>; workspa
 }
 
 function Board({ items, workspaceId, onMove, canEdit }: { items: WorkItem[]; workspaceId: string; onMove: (id: string, s: ItemStatus) => void; canEdit: boolean }) {
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [over, setOver] = useState<ItemStatus | null>(null)
+  const drop = (s: ItemStatus) => {
+    const moved = items.find((i) => i.id === dragId)
+    setDragId(null); setOver(null)
+    if (moved && moved.status !== s) onMove(moved.id, s)
+  }
   return (
+    <>
+    {canEdit && <p className="muted board-hint">Drag a card to another column to change its status, or use the menu on the card.</p>}
     <div className="board">
       {STATUSES.map((s) => (
-        <section key={s} className="column" aria-label={STATUS_LABEL[s]}>
-          <h3>{STATUS_LABEL[s]} <span className="count" style={{ background: 'var(--border-strong)', color: '#333' }}>{items.filter((i) => i.status === s).length}</span></h3>
+        <section
+          key={s}
+          className={`column${over === s && dragId ? ' drop' : ''}`}
+          aria-label={STATUS_LABEL[s]}
+          onDragOver={canEdit ? (e) => { e.preventDefault(); setOver(s) } : undefined}
+          onDragLeave={canEdit ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null) } : undefined}
+          onDrop={canEdit ? (e) => { e.preventDefault(); drop(s) } : undefined}
+        >
+          <h3>{STATUS_LABEL[s]} <span className="count neutral">{items.filter((i) => i.status === s).length}</span></h3>
           {items.filter((i) => i.status === s).map((i) => (
-            <article key={i.id} className="tile">
+            <article
+              key={i.id}
+              className={`tile${canEdit ? ' draggable' : ''}${dragId === i.id ? ' dragging' : ''}`}
+              draggable={canEdit}
+              onDragStart={canEdit ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', i.id); setDragId(i.id) } : undefined}
+              onDragEnd={() => { setDragId(null); setOver(null) }}
+            >
               <Link to={`/w/${workspaceId}/items/${i.id}`}><span className="item-key">{i.key}</span>{i.title}</Link>
               <div className="tile-meta"><PriorityBadge priority={i.priority} /><Assignee name={i.assigneeName} /></div>
               {canEdit && (
@@ -174,6 +196,7 @@ function Board({ items, workspaceId, onMove, canEdit }: { items: WorkItem[]; wor
         </section>
       ))}
     </div>
+    </>
   )
 }
 

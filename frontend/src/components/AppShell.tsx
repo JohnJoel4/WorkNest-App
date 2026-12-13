@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { get } from '../api/client'
 import { atLeast, type Workspace } from '../api/types'
 import { useAuth } from '../auth/useAuth'
+import { ThemeToggle } from './ThemeToggle'
 import { Icon, type IconName } from './Icon'
 import { Avatar, Menu, type MenuItem } from './ui'
 
@@ -107,13 +108,14 @@ export function AppShell({ workspace, unread = 0, children }: { workspace?: Work
           </div>
           <span className="spacer" />
           {workspace && (
-            <Link to={`/w/${workspace.id}/inbox`} className="icon-btn bell" aria-label={unread > 0 ? `Inbox, ${unread} unread` : 'Inbox'} style={{ display: 'inline-grid', placeItems: 'center', height: '2.25rem', color: '#3d3d3d' }}>
+            <Link to={`/w/${workspace.id}/inbox`} className="icon-btn bell" aria-label={unread > 0 ? `Inbox, ${unread} unread` : 'Inbox'}>
               <Icon name="bell" />{unread > 0 && <span className="count" aria-hidden="true">{unread}</span>}
             </Link>
           )}
+          <ThemeToggle />
           <Menu label="Account menu" triggerClass="account-btn" items={account} trigger={<><Avatar name={user?.displayName ?? '?'} size={30} /><span className="hide-mobile">{user?.displayName}</span><Icon name="chevronDown" size={16} /></>} />
         </header>
-        <main className="content" id="content">{children}</main>
+        <main className="content" id="content"><div className="page-anim" key={location.pathname}>{children}</div></main>
       </div>
     </div>
   )
