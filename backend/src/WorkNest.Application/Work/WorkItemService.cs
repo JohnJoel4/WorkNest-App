@@ -122,6 +122,7 @@ public sealed partial class WorkItemService(IAppDbContext db, IUserDirectory use
         access.Require(WorkspaceRole.Member);
         var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId, ct) ?? throw new NotFoundException("Project not found.");
         EnsureActive(project);
+        await using var exclusive = await db.BeginExclusiveAsync(access.WorkspaceId, ct);
         await entitlements.EnsureCanCreateItemAsync(access.WorkspaceId, ct);
         var title = ValidateTitle(input.Title);
         var description = ValidateDescription(input.Description);
@@ -166,6 +167,7 @@ public sealed partial class WorkItemService(IAppDbContext db, IUserDirectory use
 
         await notifications.QueueAsync(item, "assigned", $"{project.Key}-{item.Number} was assigned to you: {title}", [item.AssigneeId], ct);
         await db.SaveChangesAsync(ct);
+        await exclusive.CommitAsync(ct);
         return (await ToDtosAsync([new Row { Item = item, ProjectKey = project.Key }], ct))[0];
     }
 

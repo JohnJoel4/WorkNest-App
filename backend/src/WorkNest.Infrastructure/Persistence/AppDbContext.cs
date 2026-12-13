@@ -61,6 +61,25 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
+    public async Task<IExclusiveScope> BeginExclusiveAsync(Guid workspaceId, CancellationToken cancellationToken = default)
+    {
+        if (Database.CurrentTransaction is not null)
+        {
+            return new ExclusiveScope(null); // already inside a transaction that holds the lock
+        }
+
+        var transaction = await Database.BeginTransactionAsync(cancellationToken);
+        await Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({workspaceId.ToString()}, 0))", cancellationToken);
+        return new ExclusiveScope(transaction);
+    }
+
+    private sealed class ExclusiveScope(Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? transaction) : IExclusiveScope
+    {
+        public Task CommitAsync(CancellationToken cancellationToken = default) => transaction?.CommitAsync(cancellationToken) ?? Task.CompletedTask;
+
+        public ValueTask DisposeAsync() => transaction?.DisposeAsync() ?? ValueTask.CompletedTask;
+    }
+
     public async Task<int> ReserveItemNumberAsync(Guid projectId, CancellationToken cancellationToken = default)
     {
         var workspaceId = tenant.WorkspaceId ?? throw new InvalidOperationException("No workspace in context.");
