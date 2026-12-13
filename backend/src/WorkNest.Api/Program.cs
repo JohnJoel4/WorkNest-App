@@ -1,7 +1,10 @@
 using WorkNest.Api;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -14,11 +17,22 @@ using WorkNest.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.WebHost.ConfigureKestrel(k =>
+{
+    k.AddServerHeader = false;
+    k.Limits.MaxRequestBodySize = SecurityHeadersMiddleware.MaxBodyBytes;
+    k.Limits.MaxRequestHeadersTotalSize = 32 * 1024;
+});
+
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApplication();
 builder.Services.Configure<AppOptions>(builder.Configuration.GetSection(AppOptions.Section));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddScoped<SessionTracker>();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<EmailThrottle>();
+builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
@@ -50,12 +64,49 @@ builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdent
     });
 });
 builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
+// A cookie is honoured only while its session id is on the server-side allow-list (logout and sign-out-everywhere revoke it).
+builder.Services.PostConfigure<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme, o =>
+{
+    var identityValidation = o.Events.OnValidatePrincipal;
+    o.Events.OnValidatePrincipal = async ctx =>
+    {
+        // The security-stamp check may rebuild the principal (and the cookie) from the user store, which drops the session id.
+        var sid = ctx.Principal is null ? null : SessionTracker.SidOf(ctx.Principal);
+        await identityValidation(ctx);
+        if (ctx.Principal is null)
+        {
+            return;
+        }
+
+        if (sid is not null && SessionTracker.SidOf(ctx.Principal) is null && ctx.Principal.Identity is ClaimsIdentity identity)
+        {
+            identity.AddClaim(new Claim(SessionTracker.ClaimType, sid));
+        }
+
+        var userId = ctx.Principal.FindFirstValue(ClaimTypes.NameIdentifier);
+        var tracker = ctx.HttpContext.RequestServices.GetRequiredService<SessionTracker>();
+        if (sid is null || !Guid.TryParse(userId, out var id) || !await tracker.IsActiveAsync(id, sid, ctx.HttpContext.RequestAborted))
+        {
+            ctx.RejectPrincipal();
+            await ctx.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+        }
+    };
+});
 builder.Services.AddAuthorization();
 
 // Brute-force protection for unauthenticated auth endpoints. The limit is read per request so it can be tuned by config.
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // General ceiling per signed-in user (or per client address when anonymous). Read per request so it can be tuned by config.
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
+    {
+        var limit = http.RequestServices.GetRequiredService<IConfiguration>().GetValue("RateLimiting:ApiPermitPerMinute", 600);
+        var user = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var key = user is not null ? $"user:{user}" : $"ip:{http.Connection.RemoteIpAddress}";
+        return RateLimitPartition.GetFixedWindowLimiter(key,
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
+    });
     o.AddPolicy("auth", http =>
     {
         var limit = http.RequestServices.GetRequiredService<IConfiguration>().GetValue("RateLimiting:AuthPermitPerMinute", 30);
@@ -81,19 +132,20 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 
-// Baseline security headers for API responses.
-app.Use(async (context, next) =>
+// Behind the bundled nginx proxy the client address arrives in X-Forwarded-For. Honoured only when explicitly enabled,
+// because a directly reachable API must not let callers choose their own address (rate limits would be bypassable).
+if (app.Configuration.GetValue<bool>("Proxy:TrustForwardedHeaders"))
 {
-    var headers = context.Response.Headers;
-    headers["X-Content-Type-Options"] = "nosniff";
-    headers["X-Frame-Options"] = "DENY";
-    headers["Referrer-Policy"] = "no-referrer";
-    headers["Cache-Control"] = "no-store";
-    await next();
-});
+    var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto, ForwardLimit = 1 };
+    forwarded.KnownIPNetworks.Clear();
+    forwarded.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwarded);
+}
 
-app.UseRateLimiter();
+app.UseMiddleware<SecurityHeadersMiddleware>();
+app.UseMiddleware<SecurityAuditMiddleware>();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.UseMiddleware<AntiforgeryMiddleware>();
 
