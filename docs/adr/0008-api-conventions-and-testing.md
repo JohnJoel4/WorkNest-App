@@ -1,6 +1,6 @@
 # ADR 0008: API conventions and testing strategy
 
-Status: Proposed (confirmed at Milestone 0 review) · Date: 2026-12-13
+Status: Proposed (pending Milestone 0 approval) · Date: 2026-12-13
 
 ## Context
 Consistent APIs and a test pyramid keep a one-person team fast and safe.

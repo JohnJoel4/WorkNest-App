@@ -1,6 +1,6 @@
 # ADR 0002: Shared-schema multi-tenancy
 
-Status: Proposed (confirmed at Milestone 0 review) · Date: 2026-12-13
+Status: Proposed (pending Milestone 0 approval) · Date: 2026-12-13
 
 ## Context
 Workspaces are the tenant and billing unit. Cross-tenant leakage is the highest-severity risk.
