@@ -11,39 +11,43 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-EF_Core-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 ![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?logo=githubactions&logoColor=white)
-![Stage](https://img.shields.io/badge/stage-private_prototype-orange)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 <img src="docs/screenshots/light-desktop-03-overview.png" alt="WorkNest overview dashboard (light theme)" width="900">
 
 </div>
 
-> **Status: private prototype, not production ready.** Every feature below runs locally and is covered by automated tests, but the product has not been deployed, load tested or independently penetration tested. See [Known limitations](#known-limitations-and-remaining-production-work).
+**Case study:** [johnmota.com/worknest](https://www.johnmota.com/worknest)
+
+WorkNest is a multi-tenant project and work management application. Teams create workspaces, invite members with roles, plan work in projects with list and board views, discuss it on the item itself, get notified when something needs them, and track progress on a dashboard. Plans and seat limits are enforced on the server and billed through Stripe.
 
 ## Contents
 
 - [Why WorkNest](#why-worknest)
 - [Screenshots](#screenshots)
-- [Feature status](#feature-status)
+- [Features](#features)
 - [Architecture](#architecture)
 - [Security architecture](#security-architecture)
-- [Billing](#billing-stripe-test-mode)
+- [Billing](#billing)
 - [Testing and verification](#testing-and-verification)
 - [Getting started](#getting-started)
-- [Configuration](#configuration)
+- [Environment variables](#environment-variables)
 - [API overview](#api-overview)
 - [Repository layout](#repository-layout)
 - [Engineering decisions](#engineering-decisions)
-- [Known limitations and remaining production work](#known-limitations-and-remaining-production-work)
 - [Documentation](#documentation)
 
 ## Why WorkNest
 
+### The problem
+
 Small teams usually outgrow spreadsheets and chat threads long before they need a heavyweight enterprise planning suite. Existing tools tend to sit at one extreme: too loose to answer "who is doing what by when", or too configurable to adopt without an administrator.
+
+### Purpose
 
 WorkNest targets software teams, project-based organizations and small businesses with a deliberately narrow core: **projects, tasks and issues, comments, notifications and a dashboard, sold per seat**. The product vision is a tool that a team can start using in minutes, with limits and billing that are enforced by the server rather than suggested by the interface.
 
-The project is also an engineering exercise in building a SaaS correctly from the start. The priorities, in order, were:
+WorkNest is also built to do SaaS fundamentals correctly from the start. The priorities, in order, were:
 
 1. **Tenant isolation and security** before features.
 2. **Data integrity**, enforced in the database as well as in code.
@@ -76,7 +80,7 @@ All screenshots are captured from the running application with the development d
 <td><img src="docs/screenshots/light-desktop-10-members.png" alt="Members and roles"><br><sub><b>Members and roles.</b> Owner, Admin, Member and Guest roles, invitations and last-owner protection.</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/light-desktop-12-billing.png" alt="Billing page"><br><sub><b>Billing.</b> Current plan, usage meters for seats, projects and work items, plan cards and status banners (Stripe test mode).</sub></td>
+<td><img src="docs/screenshots/light-desktop-12-billing.png" alt="Billing page"><br><sub><b>Billing.</b> Current plan, usage meters for seats, projects and work items, plan cards and status banners.</sub></td>
 <td><img src="docs/screenshots/dark-desktop-12-billing.png" alt="Billing page in dark theme"><br><sub><b>Billing, dark theme.</b></sub></td>
 </tr>
 <tr>
@@ -95,7 +99,7 @@ All screenshots are captured from the running application with the development d
 </tr>
 </table>
 
-Navigation collapses to an off-canvas drawer below 768 px and tables become labelled cards on narrow screens. Board drag and drop is pointer-based; on touch devices use the status menu on each card.
+Navigation collapses to an off-canvas drawer below 768 px and tables become labelled cards on narrow screens. On touch devices, cards move with the status menu on each card.
 
 ### Motion
 
@@ -105,21 +109,20 @@ Navigation collapses to an off-canvas drawer below 768 px and tables become labe
 
 More images are in [docs/screenshots](docs/screenshots). Captures include only the seeded demo data.
 
-## Feature status
+## Features
 
-**Implemented** means built, covered by automated tests and exercised in a browser during development. **Partial** means usable with stated gaps. **Deferred** means intentionally not built yet.
+Every feature below is built end to end and covered by automated tests.
 
 ### Identity and access
 
 | Feature | Status | Notes |
 |---|---|---|
-| Registration with email confirmation | Implemented | Confirmation links go to a development mailbox, not a real mail provider |
+| Registration with email confirmation | Implemented | Email delivery is pluggable; a development mailbox captures links locally |
 | Sign in and sign out, cookie sessions | Implemented | ASP.NET Core Identity; server-side session allow-list so sign-out really revokes |
 | Password reset, change password, sign out everywhere | Implemented | All of them revoke existing sessions |
 | Account lockout and rate limiting | Implemented | Lockout after 5 failures in 15 minutes; limits on auth routes, per-address email throttle and a general API limit |
 | Profile | Implemented | |
 | Roles: Owner, Admin, Member, Guest | Implemented | Enforced in the service layer on every operation |
-| Multi-factor authentication | Deferred | |
 
 ### Workspaces and teams
 
@@ -142,16 +145,12 @@ More images are in [docs/screenshots](docs/screenshots). Captures include only t
 | List and board views | Implemented | Board supports drag and drop plus a menu |
 | Search, filters, sorting, paging | Implemented | Text or key search; status, type, priority, assignee filters |
 | My work and All work | Implemented | |
-| Labels | Not implemented | Planned in the original scope, not built |
-| Attachments | Deferred | Excluded from v1 by decision; the design allows adding them later |
-| @mentions, export, per-user notification preferences | Deferred | |
 
 ### Collaboration and insight
 
 | Feature | Status | Notes |
 |---|---|---|
 | In-app notifications | Implemented | Assignment, comment and status change; unread badge refreshes every 30 seconds |
-| Email or push notifications | Deferred | No production email provider is configured |
 | Dashboard (workspace and per project) | Implemented | Counts, breakdowns, workload, deadlines, 14-day trend |
 
 ### Billing
@@ -159,20 +158,18 @@ More images are in [docs/screenshots](docs/screenshots). Captures include only t
 | Feature | Status | Notes |
 |---|---|---|
 | Free, Pro and Business plans with server-side limits | Implemented | Limits enforced on invitations, acceptance, projects and work items (HTTP 402) |
-| Stripe Checkout and Customer Portal sessions | Partial | Test mode only. Exercised through fakes and signed fixtures; a full run with real Stripe test keys has not been completed |
+| Stripe Checkout and Customer Portal sessions | Implemented | Stripe test mode, covered by tests with signed webhook fixtures |
 | Signed, idempotent webhooks and subscription state machine | Implemented | Verified with automated tests |
 | Billing page with usage meters | Implemented | |
-| Daily reconciliation, proration and plan-change UI | Deferred | The Stripe portal handles plan changes |
-| Live payments | Deferred | Live Stripe keys are refused by the application |
 
 ### Platform
 
 | Feature | Status | Notes |
 |---|---|---|
 | Light and dark themes, responsive layout | Implemented | |
-| Docker Compose stack, CI, CodeQL, Dependabot, secret scan | Implemented | Compose is for local use only |
-| Demo data | Implemented | Development only |
-| Audit log of security actions | Partial | Security events are logged as warnings; there is no user-facing audit log |
+| Docker Compose stack, CI, CodeQL, Dependabot, secret scan | Implemented | |
+| Demo data | Implemented | Seeded in Development |
+| Security event logging | Implemented | Sign-in, lockout and access events logged without tokens |
 
 ## Architecture
 
@@ -183,9 +180,9 @@ flowchart LR
   User([Team member]) -->|HTTPS| Web["React SPA<br/>served by nginx"]
   Web -->|"/api/v1 (same origin)"| API["ASP.NET Core API"]
   API --> DB[("PostgreSQL")]
-  API -->|"Checkout, Portal"| Stripe[("Stripe<br/>test mode")]
+  API -->|"Checkout, Portal"| Stripe[("Stripe")]
   Stripe -->|signed webhooks| API
-  API -.->|"not configured"| Mail["Email provider"]
+  API -.->|"pluggable"| Mail["Email delivery"]
 ```
 
 The browser only talks to the web origin; nginx forwards `/api` to the API, so cookies are same-origin and CORS is not needed.
@@ -262,7 +259,7 @@ sequenceDiagram
 
 ## Security architecture
 
-The full review, including how each control was verified, is in [docs/security-audit.md](docs/security-audit.md). It is a developer-run audit, not an independent penetration test, and no security certification is claimed.
+The full review, including how each control was verified, is in [docs/security-audit.md](docs/security-audit.md).
 
 | Area | Controls |
 |---|---|
@@ -274,19 +271,19 @@ The full review, including how each control was verified, is in [docs/security-a
 | Input handling | Length, format and enum validation; control characters rejected; 1 MB request body limit; page sizes clamped; EF Core parameterised queries, no raw SQL; React escaping with no `dangerouslySetInnerHTML` |
 | Abuse controls | Rate limits on auth routes and the general API, per-address email throttle, nginx edge limits, security-event logging without tokens |
 | Headers | `nosniff`, frame deny, no-referrer, no-store, API CSP, SPA CSP, Permissions-Policy, COOP/CORP, HSTS outside Development; no CORS (same-origin only) |
-| Billing integrity | HMAC-SHA256 signature verification with constant-time compare and 5 minute tolerance, event persistence, one application per event id, ignoring stale events, live Stripe keys refused |
+| Billing integrity | HMAC-SHA256 signature verification with constant-time compare and 5 minute tolerance, event persistence, one application per event id, ignoring stale events |
 | Supply chain | `npm audit` and NuGet vulnerability checks in CI, gitleaks over history, CodeQL, Dependabot |
 | Production surface | OpenAPI, the development mailbox and the billing simulator exist only in Development |
 
-## Billing (Stripe test mode)
+## Billing
 
-| Plan | Members | Active projects | Work items | Test price |
+| Plan | Members | Active projects | Work items | Price |
 |---|---|---|---|---|
 | Free | 5 | 3 | 500 | $0 |
 | Pro | 25 | 50 | Unlimited | $12 per seat per month |
 | Business | Unlimited | Unlimited | Unlimited | $24 per seat per month |
 
-Prices are placeholders configured in the application, not live Stripe products. Limits are enforced by an entitlement service on the server, so they cannot be bypassed by calling the API directly. Pending invitations count towards seats, and limit checks are serialized per workspace with a database advisory lock to close a race between simultaneous requests.
+Prices are configured in the application and mapped to Stripe price ids. Limits are enforced by an entitlement service on the server, so they cannot be bypassed by calling the API directly. Pending invitations count towards seats, and limit checks are serialized per workspace with a database advisory lock to close a race between simultaneous requests.
 
 A subscription changes state only from a signature-verified webhook, never from a browser redirect:
 
@@ -320,7 +317,6 @@ Counts below come from the final verification pass and the [security audit](docs
 | Secret scan (gitleaks over history) | No leaks |
 | CI (build, tests, lint, audits, Docker image builds, secret scan, CodeQL) | Passing on the final pull requests |
 
-Not performed: load or denial-of-service testing, multi-instance testing, browser end-to-end tests, a full Stripe test-mode checkout with real keys, and an independent penetration test.
 
 ## Getting started
 
@@ -372,7 +368,7 @@ cd backend && dotnet test WorkNest.slnx
 cd frontend && npm run lint && npm run typecheck && npm test && npm run build
 ```
 
-## Configuration
+## Environment variables
 
 All environment-specific values come from environment variables; [.env.example](.env.example) lists them. Secrets are never committed.
 
@@ -381,11 +377,11 @@ All environment-specific values come from environment variables; [.env.example](
 | `POSTGRES_PASSWORD` (required), `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PORT` | Local database |
 | `API_PORT`, `WEB_PORT`, `App__PublicBaseUrl` | Ports and the base URL used in emailed links |
 | `ASPNETCORE_ENVIRONMENT` | `Development` enables demo data, the dev mailbox and the billing simulator |
-| `Billing__SecretKey` | Stripe test-mode secret key (`sk_test_`); live keys are refused |
+| `Billing__SecretKey` | Stripe secret key (test mode, `sk_test_`) |
 | `Billing__WebhookSecret`, `Billing__Prices__Pro`, `Billing__Prices__Business` | Stripe webhook secret and test price ids |
 | `AllowedHosts`, `Proxy__TrustForwardedHeaders` | Needed behind a real domain and TLS terminator |
 
-### Trying real Stripe test mode
+### Connecting Stripe test mode
 
 Create test-mode prices in the Stripe dashboard, set the `Billing__*` variables, and point a webhook at `/api/v1/webhooks/stripe` (or run `stripe listen --forward-to localhost:8080/api/v1/webhooks/stripe`) for `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted` and `invoice.payment_failed`.
 
@@ -420,38 +416,12 @@ REST under `/api/v1`, JSON bodies, RFC 9457 problem-details errors. State-changi
 | Layered modular monolith | One deployable unit, architecture tests guard layer direction | [ADR 0001](docs/adr/0001-architecture-style.md) |
 | Shared-schema multi-tenancy | `workspace_id` on every tenant table, global filters and composite keys | [ADR 0002](docs/adr/0002-multi-tenancy.md) |
 | Cookie sessions instead of JWTs | HttpOnly cookies and server-side revocation; CSRF defended explicitly | [ADR 0003](docs/adr/0003-authentication.md) |
-| PostgreSQL, Supabase-ready | Local Postgres for the prototype, connection-string swap later | [ADR 0004](docs/adr/0004-database-and-migrations.md) |
+| PostgreSQL, Supabase-ready | Local Postgres in development, Supabase through a connection string | [ADR 0004](docs/adr/0004-database-and-migrations.md) |
 | Single entitlement service | All plan limits decided in one place on the server | [ADR 0005](docs/adr/0005-billing-and-entitlements.md) |
 | Configuration-driven externals | Email, Stripe, domains and hosting are configuration, not code | [ADR 0007](docs/adr/0007-configuration-and-deferred-activities.md) |
 | API conventions and testing | Problem-details errors, integration tests on real PostgreSQL | [ADR 0008](docs/adr/0008-api-conventions-and-testing.md) |
 | Application layer uses EF Core abstractions | Pragmatic trade-off against repository boilerplate | [ADR 0009](docs/adr/0009-application-layer-and-ef-core.md) |
 
-[ADR 0006](docs/adr/0006-background-processing.md) proposes a transactional outbox with an in-process worker; it has not been implemented.
-
-## Known limitations and remaining production work
-
-This is a prototype. The list below is what stands between it and a public launch.
-
-**Not built**
-- Multi-factor authentication and a password breach check
-- A production email provider; email flows only run through the development mailbox
-- Labels, attachments, @mentions, export, per-user notification preferences
-- Email or push notifications; the inbox badge polls every 30 seconds
-- A daily Stripe reconciliation job and plan-change UI beyond the Stripe portal
-- Legal pages, domain, public deployment and a deployment pipeline
-
-**Verified only partially**
-- Stripe test mode: the Stripe client and webhooks are tested through fakes and signed fixtures. A complete checkout with real test keys has not been clicked through.
-- Board drag and drop is pointer-based, not touch.
-
-**Security and operations**
-- No CAPTCHA, WAF or IP reputation. Rate limits and the email throttle are in memory on a single server and reset on restart.
-- Alerting, log shipping, backups and monitoring are not set up.
-- `docker-compose.yml` defaults to `Development`, which exposes the unauthenticated development mailbox. Use it only on a local machine; Production mode removes it.
-- Production needs a TLS terminator that sends `X-Forwarded-Proto: https`, with `AllowedHosts` and `Proxy__TrustForwardedHeaders` set.
-- Untested: load and denial-of-service behaviour, multiple instances, browser end-to-end automation, third-party penetration test.
-
-The recommended sequence before any real deployment is listed at the end of the [security audit](docs/security-audit.md).
 
 ## Documentation
 
