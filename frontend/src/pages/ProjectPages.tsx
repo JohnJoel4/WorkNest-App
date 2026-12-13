@@ -6,12 +6,15 @@ import {
   type ItemStatus, type ItemType, type Member, type Paged, type PriorityLevel, type Project, type WorkItem,
 } from '../api/types'
 import { fieldError, useAction, useLoad } from '../components/hooks'
-import { Card, ErrorNote, Field } from '../components/ui'
-import { ItemRow, PriorityBadge } from '../components/work'
+import { Icon } from '../components/Icon'
+import { useToast } from '../components/useToast'
+import { Card, ConfirmDialog, EmptyState, ErrorNote, Field, Loading, Notice, PageHeader, Segmented } from '../components/ui'
+import { Assignee, ItemRow, PriorityBadge } from '../components/work'
 import { useWorkspace } from './useWorkspace'
 
 export function ProjectsPage() {
   const { workspace } = useWorkspace()
+  const toast = useToast()
   const base = `/workspaces/${workspace.id}`
   const [archived, setArchived] = useState(false)
   const projects = useLoad(() => get<Project[]>(`${base}/projects?includeArchived=${archived}`), [base, archived])
@@ -20,29 +23,40 @@ export function ProjectsPage() {
   const canCreate = atLeast(workspace.role, 'Admin')
   return (
     <>
+      <PageHeader
+        title="Projects"
+        description="A project groups related work items, like a product, a campaign or a client. Open one to add tasks and track progress."
+        actions={<label className="checkbox-line"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived</label>}
+      />
       {canCreate && (
-        <Card title="New project">
-          <form className="row" onSubmit={(e) => { e.preventDefault(); void create.run(async () => { await post(`${base}/projects`, form); setForm({ key: '', name: '' }); projects.reload() }) }}>
-            <Field label="Name" error={fieldError(create.error, 'name')}><input required minLength={2} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-            <Field label="Key (2-6 letters)" error={fieldError(create.error, 'key')}><input required maxLength={6} value={form.key} onChange={(e) => setForm({ ...form, key: e.target.value.toUpperCase() })} /></Field>
-            <button className="primary" disabled={create.pending}>Create project</button>
+        <Card title="New project" description="The key (for example WEB) becomes the prefix of every item, such as WEB-12.">
+          <form className="row" onSubmit={(e) => { e.preventDefault(); void create.run(async () => { await post(`${base}/projects`, form); toast(`Project "${form.name}" created`); setForm({ key: '', name: '' }); projects.reload() }) }}>
+            <Field label="Name" error={fieldError(create.error, 'name')}><input required minLength={2} placeholder="e.g. Website relaunch" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+            <Field label="Key (2-6 letters)" error={fieldError(create.error, 'key')}><input required maxLength={6} placeholder="WEB" value={form.key} onChange={(e) => setForm({ ...form, key: e.target.value.toUpperCase() })} /></Field>
+            <button className="primary" disabled={create.pending}><Icon name="plus" size={16} />Create project</button>
           </form>
           <ErrorNote error={create.error && !fieldError(create.error, 'name') && !fieldError(create.error, 'key') ? create.error : null} />
         </Card>
       )}
-      <Card title="Projects" actions={<label className="muted"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} style={{ width: 'auto' }} /> Show archived</label>}>
-        <ErrorNote error={projects.error} />
-        {projects.data?.length === 0 && <p className="muted">No projects yet.{canCreate ? ' Create the first one above.' : ''}</p>}
-        <ul className="plain list">
-          {projects.data?.map((p) => (
-            <li key={p.id}>
-              <Link to={`/w/${workspace.id}/projects/${p.id}`}><strong>{p.key}</strong> {p.name}</Link>{' '}
-              {p.status === 'Archived' && <span className="badge">Archived</span>}
-              <span className="muted"> · {p.openItems} open of {p.totalItems}</span>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <ErrorNote error={projects.error} />
+      {!projects.data && !projects.error && <Loading />}
+      {projects.data?.length === 0 && (
+        <Card><EmptyState icon="folder" title="No projects yet">{canCreate ? 'Create the first project above to start tracking work.' : 'An admin needs to create a project before work can be tracked.'}</EmptyState></Card>
+      )}
+      <div className="grid">
+        {projects.data?.map((p) => {
+          const done = p.totalItems - p.openItems
+          return (
+            <Link key={p.id} to={`/w/${workspace.id}/projects/${p.id}`} className="card project-card">
+              <div className="list-row"><span className="project-key">{p.key}</span>{p.status === 'Archived' && <span className="badge plain">Archived</span>}</div>
+              <h2>{p.name}</h2>
+              <p className="muted">{p.description ?? 'No description'}</p>
+              <p className="muted">{p.openItems} open · {done} done · {p.totalItems} total</p>
+              <div className="progress" aria-hidden="true"><span style={{ width: `${p.totalItems ? (done / p.totalItems) * 100 : 0}%` }} /></div>
+            </Link>
+          )
+        })}
+      </div>
     </>
   )
 }
@@ -82,7 +96,10 @@ function useFilters(defaults: Partial<Filters> = {}) {
 function FilterBar({ f, set, members }: { f: Filters; set: (p: Partial<Filters>) => void; members: Member[] }) {
   return (
     <div className="filters">
-      <input type="search" aria-label="Search" placeholder="Search title, description or key…" value={f.q} onChange={(e) => set({ q: e.target.value })} />
+      <div className="search">
+        <Icon name="search" size={16} />
+        <input type="search" aria-label="Search" placeholder="Search title, description or key…" value={f.q} onChange={(e) => set({ q: e.target.value })} />
+      </div>
       <select aria-label="Status filter" value={f.status} onChange={(e) => set({ status: e.target.value })}>
         <option value="">Any status</option>
         {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
@@ -102,10 +119,10 @@ function FilterBar({ f, set, members }: { f: Filters; set: (p: Partial<Filters>)
         {members.map((m) => <option key={m.userId} value={m.userId}>{m.displayName}</option>)}
       </select>
       <select aria-label="Sort by" value={f.sort} onChange={(e) => set({ sort: e.target.value })}>
-        <option value="created">Created</option><option value="updated">Updated</option><option value="priority">Priority</option>
-        <option value="status">Status</option><option value="due">Due date</option><option value="title">Title</option><option value="number">Number</option>
+        <option value="created">Sort: Created</option><option value="updated">Sort: Updated</option><option value="priority">Sort: Priority</option>
+        <option value="status">Sort: Status</option><option value="due">Sort: Due date</option><option value="title">Sort: Title</option><option value="number">Sort: Number</option>
       </select>
-      <button aria-label="Toggle sort direction" onClick={() => set({ dir: f.dir === 'desc' ? 'asc' : 'desc' })}>{f.dir === 'desc' ? '↓ Desc' : '↑ Asc'}</button>
+      <button className="subtle" aria-label="Toggle sort direction" onClick={() => set({ dir: f.dir === 'desc' ? 'asc' : 'desc' })}>{f.dir === 'desc' ? '↓ Desc' : '↑ Asc'}</button>
     </div>
   )
 }
@@ -113,35 +130,61 @@ function FilterBar({ f, set, members }: { f: Filters; set: (p: Partial<Filters>)
 function Pager({ data, f, set }: { data: Paged<WorkItem>; f: Filters; set: (p: Partial<Filters>) => void }) {
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize))
   return (
-    <div className="pager muted">
+    <div className="pager">
       <span>{data.total} item{data.total === 1 ? '' : 's'}</span>
-      <button disabled={f.page <= 1} onClick={() => set({ page: f.page - 1 })}>Previous</button>
-      <span>Page {f.page} of {pages}</span>
-      <button disabled={f.page >= pages} onClick={() => set({ page: f.page + 1 })}>Next</button>
+      <div>
+        <button className="subtle" disabled={f.page <= 1} onClick={() => set({ page: f.page - 1 })}>Previous</button>
+        <span>Page {f.page} of {pages}</span>
+        <button className="subtle" disabled={f.page >= pages} onClick={() => set({ page: f.page + 1 })}>Next</button>
+      </div>
     </div>
   )
 }
 
-function ItemTable({ data, workspaceId }: { data: Paged<WorkItem>; workspaceId: string }) {
-  if (data.items.length === 0) return <p className="muted">No work items match.</p>
+function ItemTable({ data, workspaceId, hint }: { data: Paged<WorkItem>; workspaceId: string; hint?: string }) {
+  if (data.items.length === 0) return <EmptyState icon="search" title="No work items match.">{hint ?? 'Try clearing a filter or searching for something else.'}</EmptyState>
   return (
-    <table>
-      <thead><tr><th>Key</th><th>Title</th><th>Type</th><th>Status</th><th>Priority</th><th>Assignee</th><th>Due</th></tr></thead>
-      <tbody>{data.items.map((i) => <ItemRow key={i.id} item={i} workspaceId={workspaceId} />)}</tbody>
-    </table>
+    <div className="table-wrap stack-table">
+      <table>
+        <thead><tr><th>Key</th><th>Title</th><th>Type</th><th>Status</th><th>Priority</th><th>Assignee</th><th>Due</th></tr></thead>
+        <tbody>{data.items.map((i) => <ItemRow key={i.id} item={i} workspaceId={workspaceId} />)}</tbody>
+      </table>
+    </div>
   )
 }
 
 function Board({ items, workspaceId, onMove, canEdit }: { items: WorkItem[]; workspaceId: string; onMove: (id: string, s: ItemStatus) => void; canEdit: boolean }) {
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [over, setOver] = useState<ItemStatus | null>(null)
+  const drop = (s: ItemStatus) => {
+    const moved = items.find((i) => i.id === dragId)
+    setDragId(null); setOver(null)
+    if (moved && moved.status !== s) onMove(moved.id, s)
+  }
   return (
+    <>
+    {canEdit && <p className="muted board-hint">Drag a card to another column to change its status, or use the menu on the card.</p>}
     <div className="board">
       {STATUSES.map((s) => (
-        <section key={s} className="column" aria-label={STATUS_LABEL[s]}>
-          <h3>{STATUS_LABEL[s]} <span className="muted">{items.filter((i) => i.status === s).length}</span></h3>
+        <section
+          key={s}
+          className={`column${over === s && dragId ? ' drop' : ''}`}
+          aria-label={STATUS_LABEL[s]}
+          onDragOver={canEdit ? (e) => { e.preventDefault(); setOver(s) } : undefined}
+          onDragLeave={canEdit ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null) } : undefined}
+          onDrop={canEdit ? (e) => { e.preventDefault(); drop(s) } : undefined}
+        >
+          <h3>{STATUS_LABEL[s]} <span className="count neutral">{items.filter((i) => i.status === s).length}</span></h3>
           {items.filter((i) => i.status === s).map((i) => (
-            <article key={i.id} className="tile">
-              <Link to={`/w/${workspaceId}/items/${i.id}`}><strong>{i.key}</strong> {i.title}</Link>
-              <div className="tile-meta"><PriorityBadge priority={i.priority} /><span className="muted">{i.assigneeName ?? 'Unassigned'}</span></div>
+            <article
+              key={i.id}
+              className={`tile${canEdit ? ' draggable' : ''}${dragId === i.id ? ' dragging' : ''}`}
+              draggable={canEdit}
+              onDragStart={canEdit ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', i.id); setDragId(i.id) } : undefined}
+              onDragEnd={() => { setDragId(null); setOver(null) }}
+            >
+              <Link to={`/w/${workspaceId}/items/${i.id}`}><span className="item-key">{i.key}</span>{i.title}</Link>
+              <div className="tile-meta"><PriorityBadge priority={i.priority} /><Assignee name={i.assigneeName} /></div>
               {canEdit && (
                 <select aria-label={`Move ${i.key}`} value={i.status} onChange={(e) => onMove(i.id, e.target.value as ItemStatus)}>
                   {STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
@@ -149,9 +192,11 @@ function Board({ items, workspaceId, onMove, canEdit }: { items: WorkItem[]; wor
               )}
             </article>
           ))}
+          {items.every((i) => i.status !== s) && <p className="muted" style={{ padding: '0.25rem 0.35rem' }}>Nothing here.</p>}
         </section>
       ))}
     </div>
+    </>
   )
 }
 
@@ -173,7 +218,7 @@ function NewItemForm({ project, base, members, onCreated }: { project: Project; 
       <Field label="Type"><select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as ItemType })}>{ITEM_TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
       <Field label="Priority"><select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value as PriorityLevel })}>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select></Field>
       <Field label="Assignee"><select value={form.assigneeId} onChange={(e) => setForm({ ...form, assigneeId: e.target.value })}><option value="">Unassigned</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.displayName}</option>)}</select></Field>
-      <button className="primary" disabled={act.pending}>Add</button>
+      <button className="primary" disabled={act.pending}><Icon name="plus" size={16} />Add</button>
       {act.error && !fieldError(act.error, 'title') ? <ErrorNote error={act.error} /> : null}
     </form>
   )
@@ -190,39 +235,47 @@ export function ProjectPage() {
   const [view, setView] = useState<'list' | 'board'>('list')
   const items = useLoad(() => get<Paged<WorkItem>>(`${base}/projects/${projectId}/items?${query}${view === 'board' ? '&pageSize=100' : ''}`), [base, projectId, query, view])
   const action = useAction()
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const canEdit = atLeast(workspace.role, 'Member') && project.data?.status === 'Active'
   const canAdmin = atLeast(workspace.role, 'Admin')
 
   if (project.error) return <ErrorNote error={project.error} />
-  if (!project.data) return <p className="muted">Loading…</p>
+  if (!project.data) return <Loading />
   const p = project.data
   return (
     <>
-      <Card
+      <Link to={`/w/${workspace.id}/projects`} className="crumb-link"><Icon name="chevronLeft" size={14} />All projects</Link>
+      <PageHeader
         title={`${p.key} · ${p.name}`}
+        description={p.description ?? `${p.openItems} open of ${p.totalItems} work items.`}
         actions={
-          <div className="row">
-            <div role="group" aria-label="View">
-              <button aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button>
-              <button aria-pressed={view === 'board'} onClick={() => setView('board')}>Board</button>
-            </div>
-            {canAdmin && <button onClick={() => void action.run(async () => { await put(`${base}/projects/${p.id}`, { name: p.name, description: p.description, status: p.status === 'Active' ? 'Archived' : 'Active' }); project.reload() })}>{p.status === 'Active' ? 'Archive' : 'Unarchive'}</button>}
-            {canAdmin && <button className="danger" onClick={() => { if (window.confirm(`Delete project ${p.key} and all its work items?`)) void action.run(async () => { await del(`${base}/projects/${p.id}`); nav(`/w/${workspace.id}/projects`) }) }}>Delete</button>}
-          </div>
+          <>
+            <Segmented label="View" value={view} onChange={setView} options={[{ value: 'list', label: 'List', icon: 'list' }, { value: 'board', label: 'Board', icon: 'board' }]} />
+            {canAdmin && <button className="subtle" onClick={() => void action.run(async () => { await put(`${base}/projects/${p.id}`, { name: p.name, description: p.description, status: p.status === 'Active' ? 'Archived' : 'Active' }); project.reload() })}>{p.status === 'Active' ? 'Archive' : 'Unarchive'}</button>}
+            {canAdmin && <button className="danger" onClick={() => setConfirmDelete(true)}>Delete</button>}
+          </>
         }
-      >
-        {p.status === 'Archived' && <p className="banner">This project is archived and read-only.</p>}
-        <ErrorNote error={action.error} />
-        {canEdit && <NewItemForm project={p} base={base} members={members.data ?? []} onCreated={() => { items.reload(); project.reload() }} />}
-      </Card>
-      <Card>
+      />
+      {p.status === 'Archived' && <Notice tone="warning">This project is archived and read-only.</Notice>}
+      <ErrorNote error={action.error} />
+      {canEdit && (
+        <Card title="Add work item" description="Type a title and press Add. You can set details such as a description or due date on the item itself.">
+          <NewItemForm project={p} base={base} members={members.data ?? []} onCreated={() => { items.reload(); project.reload() }} />
+        </Card>
+      )}
+      <Card flush>
         <FilterBar f={f} set={set} members={members.data ?? []} />
         <ErrorNote error={items.error} />
+        {!items.data && !items.error && <Loading />}
         {items.data && (view === 'list'
-          ? (<><ItemTable data={items.data} workspaceId={workspace.id} /><Pager data={items.data} f={f} set={set} /></>)
+          ? (<><ItemTable data={items.data} workspaceId={workspace.id} hint={canEdit ? 'Add the first work item above.' : undefined} /><Pager data={items.data} f={f} set={set} /></>)
           : <Board items={items.data.items} workspaceId={workspace.id} canEdit={canEdit}
               onMove={(id, status) => void action.run(async () => { await patch(`${base}/items/${id}`, { status }); items.reload() })} />)}
       </Card>
+      {confirmDelete && (
+        <ConfirmDialog title="Delete project" message={<>Delete project <strong>{p.key}</strong> and all its work items? This cannot be undone.</>} confirmLabel="Delete project" onCancel={() => setConfirmDelete(false)}
+          onConfirm={() => { setConfirmDelete(false); void action.run(async () => { await del(`${base}/projects/${p.id}`); nav(`/w/${workspace.id}/projects`) }) }} />
+      )}
     </>
   )
 }
@@ -236,10 +289,17 @@ export function WorkSearchPage({ mine = false }: { mine?: boolean }) {
   const effective = mine ? `${query}&mine=true` : query
   const items = useLoad(() => get<Paged<WorkItem>>(`${base}/items?${effective}`), [base, effective, mine])
   return (
-    <Card title={mine ? 'Assigned to me' : 'All work'}>
-      <FilterBar f={f} set={set} members={members.data ?? []} />
-      <ErrorNote error={items.error} />
-      {items.data && (<><ItemTable data={items.data} workspaceId={workspace.id} /><Pager data={items.data} f={f} set={set} /></>)}
-    </Card>
+    <>
+      <PageHeader
+        title={mine ? 'My work' : 'All work'}
+        description={mine ? 'Everything assigned to you across all projects. Open an item to update its status.' : 'Every work item in this workspace. Use the search and filters to narrow the list.'}
+      />
+      <Card flush>
+        <FilterBar f={f} set={set} members={members.data ?? []} />
+        <ErrorNote error={items.error} />
+        {!items.data && !items.error && <Loading />}
+        {items.data && (<><ItemTable data={items.data} workspaceId={workspace.id} hint={mine ? 'Nothing is assigned to you right now.' : undefined} /><Pager data={items.data} f={f} set={set} /></>)}
+      </Card>
+    </>
   )
 }

@@ -2,7 +2,7 @@ import { useSearchParams } from 'react-router'
 import { get, post } from '../api/client'
 import type { BillingStatus, PlanInfo, PlanName } from '../api/types'
 import { useAction, useLoad } from '../components/hooks'
-import { Card, ErrorNote } from '../components/ui'
+import { Card, ErrorNote, Loading, Notice, PageHeader } from '../components/ui'
 import { useWorkspace } from './useWorkspace'
 
 const money = (cents: number, currency: string) => new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase() }).format(cents / 100)
@@ -21,7 +21,7 @@ function Meter({ label, used, max }: { label: string; used: number; max: number 
   const pct = max === null ? 0 : Math.min(100, (used / Math.max(1, max)) * 100)
   return (
     <div className="stack">
-      <p><strong>{label}</strong> <span className="muted">{used} of {limit(max)}</span></p>
+      <p className="meter-head"><strong>{label}</strong> <span className="muted">{used} of {limit(max)}</span></p>
       {max !== null && (
         <span className="bar-track" role="progressbar" aria-label={`${label} used`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={used}>
           <span className="bar-fill" style={{ width: `${pct}%`, background: pct >= 100 ? 'var(--danger)' : undefined }} />
@@ -54,15 +54,17 @@ export function BillingPage() {
     })
 
   return (
-    <div className="stack">
+    <>
+      <PageHeader title="Billing" description="Your plan, what you are using, and what each plan includes." />
       {checkout === 'success' && (
-        <p className="banner" role="status">
+        <Notice tone="success">
           Thanks! Your payment is being confirmed — your plan updates as soon as Stripe reports it.{' '}
           <button className="link" onClick={() => { setParams({}); status.reload() }}>Refresh</button>
-        </p>
+        </Notice>
       )}
-      {checkout === 'cancelled' && <p className="banner" role="status">Checkout was cancelled. Nothing was charged.</p>}
+      {checkout === 'cancelled' && <Notice>Checkout was cancelled. Nothing was charged.</Notice>}
       <ErrorNote error={status.error ?? action.error} />
+      {!s && !status.error && <Loading />}
       {s && (
         <>
           <Card
@@ -70,7 +72,7 @@ export function BillingPage() {
             actions={isOwner && s.hasCustomer && s.stripeConfigured ? <button disabled={action.pending} onClick={() => void go('portal')}>Manage billing</button> : undefined}
           >
             <p>{STATUS_TEXT[s.status]}</p>
-            {s.status === 'PastDue' && <p className="banner error" role="alert">The last payment failed. Paid limits stay in place while Stripe retries.</p>}
+            {s.status === 'PastDue' && <div className="banner error" role="alert">The last payment failed. Paid limits stay in place while Stripe retries.</div>}
             {s.currentPeriodEnd && s.status !== 'Canceled' && (
               <p className="muted">{s.cancelAtPeriodEnd ? 'Ends' : 'Renews'} on {new Date(s.currentPeriodEnd).toLocaleDateString()}</p>
             )}
@@ -110,14 +112,14 @@ export function BillingPage() {
           )}
         </>
       )}
-    </div>
+    </>
   )
 }
 
 function PlanCard({ p, current, canBuy, pending, onBuy }: { p: PlanInfo; current: boolean; canBuy: boolean; pending: boolean; onBuy: () => void }) {
   return (
-    <section className={`card${current ? ' current' : ''}`} aria-label={`${p.plan} plan`}>
-      <h3>{p.plan}{current && <> <span className="badge">Current</span></>}</h3>
+    <section className={`card plan-card${current ? ' current' : ''}`} aria-label={`${p.plan} plan`}>
+      <h3>{p.plan}{current && <> <span className="badge plain">Current</span></>}</h3>
       <p className="stat">{p.unitAmountCents === 0 ? 'Free' : <>{money(p.unitAmountCents, p.currency)}<small className="muted"> / seat / month</small></>}</p>
       <ul className="plain">
         <li>{limit(p.seats)} members</li>

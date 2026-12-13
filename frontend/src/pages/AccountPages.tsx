@@ -4,7 +4,7 @@ import { get, patch, post } from '../api/client'
 import type { InvitationPreview, User, Workspace } from '../api/types'
 import { useAuth } from '../auth/useAuth'
 import { fieldError, useAction } from '../components/hooks'
-import { Card, ErrorNote, Field } from '../components/ui'
+import { Card, ErrorNote, Field, Notice, PageHeader } from '../components/ui'
 
 export function ProfilePage() {
   const { user, setUser, logout } = useAuth()
@@ -17,14 +17,15 @@ export function ProfilePage() {
   const password = useAction()
   const everywhere = useAction()
   return (
-    <main className="page narrow">
-      <Card title="Profile">
+    <div className="narrow-stack">
+      <PageHeader title="Profile" description="Your name, job title and sign-in security." />
+      <Card title="Your details">
         <form className="stack" onSubmit={(e) => { e.preventDefault(); void profile.run(async () => { setUser(await patch<User>('/auth/me', { displayName, jobTitle })); setSaved('Profile saved.') }) }}>
           <Field label="Email"><input value={user?.email ?? ''} disabled /></Field>
           <Field label="Name" error={fieldError(profile.error, 'displayName')}><input required value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></Field>
           <Field label="Job title"><input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} /></Field>
           <button className="primary" disabled={profile.pending}>Save profile</button>
-          {saved && <p role="status" className="muted">{saved}</p>}
+          {saved && <Notice tone="success">{saved}</Notice>}
         </form>
       </Card>
       <Card title="Change password">
@@ -38,7 +39,7 @@ export function ProfilePage() {
         <ErrorNote error={everywhere.error} />
         <button onClick={() => void everywhere.run(async () => { await post('/auth/sign-out-everywhere'); await logout().catch(() => undefined); nav('/login') })}>Sign out of all devices</button>
       </Card>
-    </main>
+    </div>
   )
 }
 
@@ -53,9 +54,10 @@ export function AcceptInvitationPage() {
     get<InvitationPreview>(`/invitations/preview?token=${encodeURIComponent(token)}`).then(setPreview).catch(() => setInvalid(true))
   }, [token])
   return (
-    <main className="page narrow">
-      <Card title="Workspace invitation">
-        {invalid && <p className="banner error">This invitation is invalid, expired or was revoked.</p>}
+    <div className="narrow-stack">
+      <PageHeader title="Workspace invitation" description="Join a workspace you were invited to." />
+      <Card>
+        {invalid && <div className="banner error" role="alert">This invitation is invalid, expired or was revoked.</div>}
         {preview && (
           <>
             <p>You have been invited to join <strong>{preview.workspaceName}</strong> as <strong>{preview.role}</strong>.</p>
@@ -66,6 +68,6 @@ export function AcceptInvitationPage() {
         )}
         <p className="muted"><Link to="/">Back to workspaces</Link></p>
       </Card>
-    </main>
+    </div>
   )
 }

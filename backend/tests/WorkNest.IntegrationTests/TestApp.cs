@@ -24,6 +24,7 @@ public sealed class TestApp : WebApplicationFactory<Program>, IAsyncLifetime
     public string ConnectionString => new NpgsqlConnectionStringBuilder(_adminConnection) { Database = _dbName }.ConnectionString;
 
     public int AuthPermitPerMinute { get; init; } = 1000;
+    public int ApiPermitPerMinute { get; init; } = 100_000;
 
     public const string WebhookSecret = "whsec_test_only_secret";
 
@@ -49,6 +50,7 @@ public sealed class TestApp : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Billing:Prices:Pro", "price_pro");
         builder.UseSetting("Billing:Prices:Business", "price_business");
         builder.ConfigureServices(services => services.Replace(ServiceDescriptor.Singleton<IBillingGateway>(Billing)));
+        builder.UseSetting("RateLimiting:ApiPermitPerMinute", ApiPermitPerMinute.ToString(System.Globalization.CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:AuthPermitPerMinute", AuthPermitPerMinute.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 

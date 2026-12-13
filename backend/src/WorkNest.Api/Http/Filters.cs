@@ -34,7 +34,7 @@ public sealed class WorkspaceScopeFilter : IEndpointFilter
 }
 
 /// <summary>Rejects state-changing API requests that lack a valid antiforgery token (CSRF defense, ADR 0003).</summary>
-public sealed class AntiforgeryMiddleware(RequestDelegate next)
+public sealed class AntiforgeryMiddleware(RequestDelegate next, ILogger<AntiforgeryMiddleware> logger)
 {
     private static readonly string[] SafeMethods = ["GET", "HEAD", "OPTIONS", "TRACE"];
 
@@ -52,6 +52,7 @@ public sealed class AntiforgeryMiddleware(RequestDelegate next)
             }
             catch (AntiforgeryValidationException)
             {
+                logger.LogWarning("Security event: rejected CSRF token {Method} {Path} ip={Ip}", context.Request.Method, path.Value, context.Connection.RemoteIpAddress);
                 context.Response.StatusCode = StatusCodes.Status400BadRequest;
                 await context.Response.WriteAsJsonAsync(new
                 {
