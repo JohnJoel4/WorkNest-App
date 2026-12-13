@@ -21,6 +21,17 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    # Integration tests create and drop one throwaway database per test class.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      WN_TEST_DB: Host=localhost;Username=postgres;Password=ci-only-password
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

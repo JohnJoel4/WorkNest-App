@@ -1,0 +1,18 @@
+using Microsoft.Extensions.DependencyInjection;
+using WorkNest.Application.Tenancy;
+
+namespace WorkNest.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<WorkspaceAccess>();
+        services.AddScoped<WorkspaceService>();
+        services.AddScoped<MemberService>();
+        services.AddScoped<InvitationService>();
+        services.AddScoped<TeamService>();
+        return services;
+    }
+}

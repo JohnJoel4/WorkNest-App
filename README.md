@@ -41,8 +41,12 @@ npm ci
 npm run dev
 ```
 
+In Development the API stores outgoing email (confirmation, password reset, invitations) in a local mailbox instead of sending it. Open http://localhost:3000/dev/mailbox, or `GET /api/v1/dev/mailbox?to=<address>`, to read the links. That route does not exist outside Development.
+
 ## Tests and checks
+Backend integration tests run against a real PostgreSQL server and create and drop their own throwaway databases. Point `WN_TEST_DB` at a server whose user may create databases (the compose `db` service works):
 ```bash
+export WN_TEST_DB="Host=localhost;Port=5432;Username=worknest;Password=<your .env password>"
 cd backend && dotnet test WorkNest.slnx
 cd frontend && npm run lint && npm run typecheck && npm test && npm run build
 ```

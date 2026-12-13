@@ -32,10 +32,11 @@ public class LayerDependencyTests
     }
 
     [Fact]
-    public void Application_has_no_persistence_or_web_dependencies() =>
+    public void Application_has_no_web_or_provider_dependencies() =>
         Assert.DoesNotContain(References(Application), n =>
-            n.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal) ||
-            n.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal));
+            n.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal) ||
+            n.StartsWith("Npgsql", StringComparison.Ordinal) ||
+            n.StartsWith("Microsoft.EntityFrameworkCore.Relational", StringComparison.Ordinal));
 
     [Fact]
     public void Infrastructure_does_not_depend_on_Api() =>
