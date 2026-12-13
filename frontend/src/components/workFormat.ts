@@ -12,3 +12,6 @@ export function formatActivity(kind: string, detail: string | null): string {
 }
 
 export const dateTime = (iso: string) => new Date(iso).toLocaleString()
+
+export const isOverdue = (item: { dueDate: string | null; status: string }) =>
+  item.status !== 'Done' && !!item.dueDate && item.dueDate < new Date().toISOString().slice(0, 10)
