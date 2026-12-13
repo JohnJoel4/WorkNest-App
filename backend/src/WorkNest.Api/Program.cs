@@ -1,3 +1,4 @@
+using WorkNest.Api;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
@@ -70,6 +71,10 @@ builder.Services.AddHealthChecks()
 if (builder.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     builder.Services.AddHostedService<MigrateOnStartup>();
+    if (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Seed:Demo"))
+    {
+        builder.Services.AddHostedService<DemoSeeder>(); // runs after migrations (registration order)
+    }
 }
 
 var app = builder.Build();

@@ -32,38 +32,61 @@ flowchart BT
 | Infrastructure | EF Core, PostgreSQL, Stripe, email, background worker | Application |
 | Api | HTTP endpoints, auth, middleware, composition root | Application, Infrastructure |
 
-## Data model (planned, Gate 1 to Gate 3)
+## Data model
 
 ```mermaid
 erDiagram
   WORKSPACE ||--o{ MEMBERSHIP : has
   USER ||--o{ MEMBERSHIP : joins
+  WORKSPACE ||--o{ INVITATION : issues
+  WORKSPACE ||--o{ TEAM : has
+  TEAM ||--o{ TEAM_MEMBER : includes
   WORKSPACE ||--o{ PROJECT : owns
   PROJECT ||--o{ WORK_ITEM : contains
+  WORK_ITEM ||--o{ WORK_ITEM : subtasks
   WORK_ITEM ||--o{ COMMENT : has
-  WORKSPACE ||--|| SUBSCRIPTION : billed_by
-  SUBSCRIPTION ||--o{ STRIPE_EVENT : updated_by
-  WORKSPACE ||--o{ AUDIT_EVENT : records
+  WORK_ITEM ||--o{ ACTIVITY_ENTRY : records
+  WORK_ITEM ||--o{ NOTIFICATION : triggers
+  WORKSPACE ||--o| SUBSCRIPTION : billed_by
+  STRIPE_EVENT }o--|| SUBSCRIPTION : updates
 ```
 
-Every tenant-owned table carries `workspace_id` and is filtered by it (ADR 0002).
+Every tenant-owned table carries `workspace_id`, is filtered by it and uses composite foreign keys so rows cannot reference another workspace (ADR 0002). `SUBSCRIPTION` and `STRIPE_EVENT` are the exception: webhooks have no user context, so they are never exposed through tenant-filtered queries and are always read by explicit workspace id.
 
-## Subscription state machine (planned, Gate 3)
+## Request flow
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as API
+  participant F as WorkspaceScopeFilter
+  participant S as Application service
+  participant D as PostgreSQL
+  B->>A: POST /api/v1/workspaces/{id}/projects (cookie + CSRF header)
+  A->>A: authenticate, check antiforgery token
+  A->>F: resolve membership of caller in {id}
+  F-->>B: 404 if not a member
+  F->>S: tenant context and role set
+  S->>S: role check, plan limit check (per-workspace lock)
+  S->>D: insert (global query filter and write guard on workspace_id)
+  D-->>B: 201 or RFC 9457 problem (402 when a plan limit is reached)
+```
+
+## Subscription state machine
 
 ```mermaid
 stateDiagram-v2
-  [*] --> free
-  free --> incomplete: checkout started
-  incomplete --> active: webhook confirms payment
-  incomplete --> free: checkout expired
+  [*] --> none
+  none --> incomplete: checkout completed
+  incomplete --> active: subscription event active
   active --> past_due: invoice payment failed
   past_due --> active: payment recovered
-  past_due --> canceled: retries exhausted
-  active --> canceled: canceled at period end
-  canceled --> free: period ended
+  active --> canceled: subscription deleted
+  past_due --> canceled: subscription deleted
+  canceled --> incomplete: new checkout
 ```
 
-State changes are applied only from verified Stripe webhooks (ADR 0005).
+Paid limits apply in `active`, `trialing` and `past_due`; every other state falls back to Free limits. State changes are applied only from signature-verified webhooks, once per event id and never from an older event (ADR 0005).
 
 ## Deployment shape
 

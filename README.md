@@ -24,24 +24,27 @@ A project and work management platform for teams: projects, tasks and issues, co
 cp .env.example .env        # then edit .env and set POSTGRES_PASSWORD
 docker compose up --build
 ```
-- Web: http://localhost:3000
+- Web: http://localhost:3000 (change `WEB_PORT` in `.env` if the port is taken)
 - API health: http://localhost:8080/health/live and `/health/ready`
+- Demo data (Development only, created on first start): sign in as `demo@worknest.test` with password `Demo-Password-123`. The workspace "Acme Demo" has two projects, 14 items, comments, a team and notifications. `alex@worknest.test` and `sam@worknest.test` (Members) and `guest@worknest.test` (Guest) use the same password. These accounts exist only when `ASPNETCORE_ENVIRONMENT=Development`.
 
 ## Development without containers
 ```bash
 # Database only
-docker compose up db
+docker compose up db -d
 
-# Backend (from backend/)
+# Backend (from backend/src/WorkNest.Api; the demo data is created on first start)
 export ConnectionStrings__Default="Host=localhost;Port=5432;Database=worknest;Username=worknest;Password=<your .env password>"
-dotnet run --project src/WorkNest.Api
+dotnet run --urls http://localhost:8080
 
 # Frontend (from frontend/)
 npm ci
-npm run dev
+npm run dev                                     # http://localhost:3000
+npm run dev -- --port 5180 --strictPort         # if 3000 is taken; also set App__PublicBaseUrl=http://localhost:5180 for the API
 ```
+The dev server proxies `/api` to http://localhost:8080 (override with `VITE_DEV_API_TARGET`), so the browser only talks to one origin and no CORS configuration is needed.
 
-In Development the API stores outgoing email (confirmation, password reset, invitations) in a local mailbox instead of sending it. Open http://localhost:3000/dev/mailbox, or `GET /api/v1/dev/mailbox?to=<address>`, to read the links. That route does not exist outside Development.
+In Development the API stores outgoing email (confirmation, password reset, invitations) in a local mailbox instead of sending it. With the Vite dev server open `/dev/mailbox`, or call `GET /api/v1/dev/mailbox?to=<address>`, to read the links. The route does not exist in the container web image or outside Development.
 
 ## Tests and checks
 Backend integration tests run against a real PostgreSQL server and create and drop their own throwaway databases. Point `WN_TEST_DB` at a server whose user may create databases (the compose `db` service works):

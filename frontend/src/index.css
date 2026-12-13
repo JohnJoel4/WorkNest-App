@@ -40,7 +40,7 @@ button.link { border: 0; background: none; color: var(--primary); padding: 0 0.4
 .banner { padding: 0.6rem 0.8rem; border-radius: 6px; background: color-mix(in srgb, var(--primary) 12%, transparent); margin: 0; }
 .banner.error { background: color-mix(in srgb, var(--danger) 14%, transparent); }
 .badge { display: inline-block; font-size: 0.72rem; padding: 0.05rem 0.5rem; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); vertical-align: middle; }
-.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; overflow-x: auto; }
+.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; overflow-x: auto; white-space: nowrap; }
 .tabs a { padding: 0.5rem 0.9rem; text-decoration: none; color: var(--muted); border-bottom: 2px solid transparent; }
 .tabs a.active { color: var(--text); border-bottom-color: var(--primary); font-weight: 600; }
 .stat { font-size: 2rem; font-weight: 700; margin: 0; } .stat.small { font-size: 1.25rem; }
