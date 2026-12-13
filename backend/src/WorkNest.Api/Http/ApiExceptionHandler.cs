@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using WorkNest.Application.Common;
 
 namespace WorkNest.Api.Http;
@@ -18,6 +20,17 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
             {
                 problem.Extensions["errors"] = app.Errors;
             }
+        }
+        else if (exception is BadHttpRequestException bad)
+        {
+            // Malformed or oversized request: unknown enum value, invalid JSON, body over the size limit.
+            problem = new ProblemDetails { Status = bad.StatusCode, Title = bad.StatusCode == 413 ? "The request body is too large." : "The request could not be read. Check the JSON and the values sent.", Type = "https://worknest.dev/problems/bad_request" };
+            problem.Extensions["code"] = bad.StatusCode == 413 ? "payload_too_large" : "bad_request";
+        }
+        else if (exception is DbUpdateException { InnerException: PostgresException { SqlState: "22021" or "22P05" } })
+        {
+            problem = new ProblemDetails { Status = 400, Title = "Text contains characters that are not allowed.", Type = "https://worknest.dev/problems/invalid_text" };
+            problem.Extensions["code"] = "invalid_text";
         }
         else
         {

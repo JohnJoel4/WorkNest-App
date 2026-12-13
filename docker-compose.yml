@@ -27,6 +27,8 @@ services:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB:-worknest};Username=${POSTGRES_USER:-worknest};Password=${POSTGRES_PASSWORD}
       App__PublicBaseUrl: http://localhost:${WEB_PORT:-3000}
+      # The bundled nginx sets X-Forwarded-For; trust it only because the web container is the API's front door.
+      Proxy__TrustForwardedHeaders: "true"
       Billing__SecretKey: ${Billing__SecretKey:-}
       Billing__WebhookSecret: ${Billing__WebhookSecret:-}
       Billing__Prices__Pro: ${Billing__Prices__Pro:-}
