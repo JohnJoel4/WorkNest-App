@@ -31,7 +31,10 @@ public interface IAppDbContext
     /// Starts a transaction that holds a per-workspace lock until committed or disposed, so a limit check and the
     /// insert it guards cannot interleave with another request for the same workspace.
     /// </summary>
-    Task<IExclusiveScope> BeginExclusiveAsync(Guid workspaceId, CancellationToken cancellationToken = default);
+    Task<IExclusiveScope> BeginExclusiveAsync(Guid workspaceId, CancellationToken cancellationToken = default) => BeginExclusiveAsync(workspaceId.ToString(), cancellationToken);
+
+    /// <summary>Same lock for an arbitrary key, e.g. one webhook event id.</summary>
+    Task<IExclusiveScope> BeginExclusiveAsync(string key, CancellationToken cancellationToken = default);
 
     Task<int> ReserveItemNumberAsync(Guid projectId, CancellationToken cancellationToken = default);
 }
