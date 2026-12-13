@@ -27,7 +27,7 @@ public static class AuthEndpoints
         var anon = g.MapGroup("").RequireRateLimiting("auth");
 
         anon.MapPost("/register", async (RegisterRequest r, UserManager<AppUser> users, IEmailSender email,
-            IOptions<AppOptions> opts, TimeProvider clock, CancellationToken ct) =>
+            IOptions<AppOptions> opts, TimeProvider clock, EmailThrottle throttle, CancellationToken ct) =>
         {
             var address = Rules.Email(r.Email);
             var name = Rules.Text(r.DisplayName, "displayName", 1, 100);
@@ -36,7 +36,10 @@ public static class AuthEndpoints
             var result = await users.CreateAsync(user, password);
             if (result.Succeeded)
             {
-                await SendConfirmationAsync(users, email, opts.Value, user, ct);
+                if (throttle.TryAcquire("confirm", address))
+                {
+                    await SendConfirmationAsync(users, email, opts.Value, user, ct);
+                }
             }
             else if (result.Errors.Any(e => e.Code is "DuplicateUserName" or "DuplicateEmail"))
             {
@@ -52,10 +55,11 @@ public static class AuthEndpoints
         });
 
         anon.MapPost("/resend-confirmation", async (EmailRequest r, UserManager<AppUser> users, IEmailSender email,
-            IOptions<AppOptions> opts, CancellationToken ct) =>
+            IOptions<AppOptions> opts, EmailThrottle throttle, CancellationToken ct) =>
         {
-            var user = await users.FindByEmailAsync(Rules.Email(r.Email));
-            if (user is not null && !await users.IsEmailConfirmedAsync(user))
+            var address = Rules.Email(r.Email);
+            var user = await users.FindByEmailAsync(address);
+            if (user is not null && !await users.IsEmailConfirmedAsync(user) && throttle.TryAcquire("confirm", address))
             {
                 await SendConfirmationAsync(users, email, opts.Value, user, ct);
             }
@@ -70,7 +74,7 @@ public static class AuthEndpoints
             return ok ? Results.NoContent() : throw new AppException("invalid_token", "The confirmation link is invalid or has expired.", 400);
         });
 
-        anon.MapPost("/login", async (LoginRequest r, UserManager<AppUser> users, SignInManager<AppUser> signIn) =>
+        anon.MapPost("/login", async (LoginRequest r, UserManager<AppUser> users, SignInManager<AppUser> signIn, SessionTracker sessions, CancellationToken ct) =>
         {
             var user = await users.FindByEmailAsync(Rules.Email(r.Email));
             var password = Rules.Required(r.Password, "password", 128);
@@ -92,15 +96,16 @@ public static class AuthEndpoints
                 return Results.Problem(statusCode: 403, title: "Confirm your email address before signing in.", extensions: new Dictionary<string, object?> { ["code"] = "email_not_confirmed" });
             }
 
-            await signIn.SignInAsync(user, new AuthenticationProperties { IsPersistent = false });
+            await signIn.SignInWithClaimsAsync(user, new AuthenticationProperties { IsPersistent = false }, [await sessions.StartAsync(user.Id, ct)]);
             return Results.Ok(ToDto(user));
         });
 
         anon.MapPost("/forgot-password", async (EmailRequest r, UserManager<AppUser> users, IEmailSender email,
-            IOptions<AppOptions> opts, CancellationToken ct) =>
+            IOptions<AppOptions> opts, EmailThrottle throttle, CancellationToken ct) =>
         {
-            var user = await users.FindByEmailAsync(Rules.Email(r.Email));
-            if (user is not null && await users.IsEmailConfirmedAsync(user))
+            var address = Rules.Email(r.Email);
+            var user = await users.FindByEmailAsync(address);
+            if (user is not null && await users.IsEmailConfirmedAsync(user) && throttle.TryAcquire("reset", address))
             {
                 var token = await users.GeneratePasswordResetTokenAsync(user);
                 var link = $"{opts.Value.PublicBaseUrl}/reset-password?email={Uri.EscapeDataString(user.Email!)}&token={Uri.EscapeDataString(token)}";
@@ -110,7 +115,7 @@ public static class AuthEndpoints
             return Results.Accepted();
         });
 
-        anon.MapPost("/reset-password", async (ResetPasswordRequest r, UserManager<AppUser> users) =>
+        anon.MapPost("/reset-password", async (ResetPasswordRequest r, UserManager<AppUser> users, SessionTracker sessions, CancellationToken ct) =>
         {
             var user = await users.FindByEmailAsync(Rules.Email(r.Email));
             var password = Rules.Required(r.NewPassword, "newPassword", 128);
@@ -132,13 +137,15 @@ public static class AuthEndpoints
             }
 
             await users.ResetAccessFailedCountAsync(user);
+            await sessions.EndAllAsync(user.Id, ct);
             return Results.NoContent();
         });
 
         var authed = g.MapGroup("").RequireAuthorization();
 
-        authed.MapPost("/logout", async (SignInManager<AppUser> signIn) =>
+        authed.MapPost("/logout", async (HttpContext http, ICurrentUser me, SignInManager<AppUser> signIn, SessionTracker sessions, CancellationToken ct) =>
         {
+            await sessions.EndAsync(me.UserId, SessionTracker.SidOf(http.User), ct);
             await signIn.SignOutAsync();
             return Results.NoContent();
         });
@@ -156,7 +163,7 @@ public static class AuthEndpoints
             return Results.Ok(ToDto(user));
         });
 
-        authed.MapPost("/change-password", async (ChangePasswordRequest r, ICurrentUser me, UserManager<AppUser> users, SignInManager<AppUser> signIn) =>
+        authed.MapPost("/change-password", async (HttpContext http, ChangePasswordRequest r, ICurrentUser me, UserManager<AppUser> users, SignInManager<AppUser> signIn, SessionTracker sessions, CancellationToken ct) =>
         {
             var user = await users.FindByIdAsync(me.UserId.ToString()) ?? throw new NotFoundException("User not found.");
             var result = await users.ChangePasswordAsync(user, Rules.Required(r.CurrentPassword, "currentPassword", 128), Rules.Required(r.NewPassword, "newPassword", 128));
@@ -166,14 +173,17 @@ public static class AuthEndpoints
                 throw ValidationException.For(field, string.Join(" ", result.Errors.Select(e => e.Description)));
             }
 
-            await signIn.RefreshSignInAsync(user); // keep this session, invalidate the others
+            // Keep this browser signed in under a fresh session id; every other session ends (new security stamp, old ids removed).
+            await sessions.EndAllAsync(user.Id, ct);
+            await signIn.SignInWithClaimsAsync(user, new AuthenticationProperties { IsPersistent = false }, [await sessions.StartAsync(user.Id, ct)]);
             return Results.NoContent();
         });
 
-        authed.MapPost("/sign-out-everywhere", async (ICurrentUser me, UserManager<AppUser> users, SignInManager<AppUser> signIn) =>
+        authed.MapPost("/sign-out-everywhere", async (ICurrentUser me, UserManager<AppUser> users, SignInManager<AppUser> signIn, SessionTracker sessions, CancellationToken ct) =>
         {
             var user = await users.FindByIdAsync(me.UserId.ToString()) ?? throw new NotFoundException("User not found.");
             await users.UpdateSecurityStampAsync(user);
+            await sessions.EndAllAsync(user.Id, ct);
             await signIn.SignOutAsync();
             return Results.NoContent();
         });
