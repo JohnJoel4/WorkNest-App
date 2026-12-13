@@ -31,6 +31,8 @@ public sealed class StripeWebhookService(IAppDbContext db, IOptions<BillingOptio
         var created = root.TryGetProperty("created", out var c) && c.TryGetInt64(out var cv) ? cv : 0;
         var obj = root.TryGetProperty("data", out var data) && data.TryGetProperty("object", out var o) ? o : throw Bad();
 
+        // One delivery at a time per event id: concurrent duplicates wait, then see the finished record.
+        await using var exclusive = await db.BeginExclusiveAsync($"stripe-event:{id}", ct);
         var record = await db.StripeEvents.FirstOrDefaultAsync(e => e.Id == id, ct);
         if (record is { ProcessedAt: not null })
         {
@@ -41,14 +43,7 @@ public sealed class StripeWebhookService(IAppDbContext db, IOptions<BillingOptio
         {
             record = new StripeEventRecord { Id = id, Type = type, Created = created, ReceivedAt = clock.GetUtcNow() };
             db.StripeEvents.Add(record);
-            try
-            {
-                await db.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateException)
-            {
-                return "duplicate"; // a concurrent delivery of the same event won the race
-            }
+            await db.SaveChangesAsync(ct);
         }
 
         var outcome = type switch
@@ -63,6 +58,7 @@ public sealed class StripeWebhookService(IAppDbContext db, IOptions<BillingOptio
         record.Outcome = outcome;
         record.ProcessedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);
+        await exclusive.CommitAsync(ct);
         return outcome;
     }
 

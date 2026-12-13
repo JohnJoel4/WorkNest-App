@@ -61,7 +61,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
-    public async Task<IExclusiveScope> BeginExclusiveAsync(Guid workspaceId, CancellationToken cancellationToken = default)
+    public async Task<IExclusiveScope> BeginExclusiveAsync(string key, CancellationToken cancellationToken = default)
     {
         if (Database.CurrentTransaction is not null)
         {
@@ -69,7 +69,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
         }
 
         var transaction = await Database.BeginTransactionAsync(cancellationToken);
-        await Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({workspaceId.ToString()}, 0))", cancellationToken);
+        await Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
         return new ExclusiveScope(transaction);
     }
 
