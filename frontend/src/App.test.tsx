@@ -54,7 +54,7 @@ describe('routing and auth', () => {
     await userEvent.type(screen.getByLabelText('Password'), 'Correct-Horse-Battery-1')
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    expect(await screen.findByRole('link', { name: 'Acme' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /^Acme/ })).toBeInTheDocument()
     const login = calls.find((c) => c.key === 'POST /api/v1/auth/login')!
     expect((login.init!.headers as Record<string, string>)['X-XSRF-TOKEN']).toBe('csrf-1')
     expect(login.init!.credentials).toBe('include')
@@ -189,7 +189,8 @@ describe('work management', () => {
     routes['PATCH /api/v1/workspaces/w1/items/i1'] = () => ({ body: item({ status: 'Done' }) })
     renderAt('/w/w1/items/i1')
     expect(await screen.findByText('Looks good')).toBeInTheDocument()
-    expect(screen.getByText(/changed status: Todo → Done/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Activity' }))
+    expect(await screen.findByText(/changed status: Todo → Done/)).toBeInTheDocument()
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'Done')
     await waitFor(() => expect(calls.some((c) => c.key === 'PATCH /api/v1/workspaces/w1/items/i1')).toBe(true))
     expect(JSON.parse(calls.find((c) => c.key.startsWith('PATCH'))!.init!.body as string)).toEqual({ status: 'Done' })
@@ -311,5 +312,71 @@ describe('billing', () => {
     await userEvent.click(screen.getByRole('button', { name: /create/i }))
     expect(await screen.findByText(/allows 3 active projects/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'View plans' })).toHaveAttribute('href', '/w/w1/billing')
+  })
+})
+
+describe('app shell', () => {
+  const ws = { id: 'w1', name: 'Acme', slug: 'acme', role: 'Admin', createdAt: '2026-01-01T00:00:00Z' }
+  const emptyDash = { open: 0, done: 0, overdue: 0, dueSoon: 0, unassigned: 0, completedLast7Days: 0, byStatus: [], openByPriority: [], openByType: [], workload: [], trend: [], overdueItems: [] }
+  const setup = (role: string) => {
+    localStorage.clear()
+    routes['GET /api/v1/auth/me'] = () => ({ body: me })
+    routes['GET /api/v1/workspaces/w1'] = () => ({ body: { ...ws, role } })
+    routes['GET /api/v1/workspaces/w1/notifications?unread=true'] = () => ({ body: { items: [], unread: 0 } })
+    routes['GET /api/v1/workspaces/w1/dashboard'] = () => ({ body: emptyDash })
+    routes['GET /api/v1/workspaces/w1/projects'] = () => ({ body: [] })
+  }
+
+  it('lists every workspace destination for admins', async () => {
+    setup('Admin')
+    renderAt('/w/w1')
+    const nav = await screen.findByRole('navigation', { name: 'Workspace' })
+    for (const name of ['Overview', 'Inbox', 'Projects', 'My work', 'All work', 'Members', 'Teams', 'Billing', 'Settings']) {
+      expect(within(nav).getByRole('link', { name })).toBeInTheDocument()
+    }
+  })
+
+  it('hides admin destinations from members', async () => {
+    setup('Member')
+    renderAt('/w/w1')
+    const nav = await screen.findByRole('navigation', { name: 'Workspace' })
+    expect(within(nav).queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Members' })).toBeInTheDocument()
+  })
+
+  it('opens the navigation drawer on small screens and remembers collapse', async () => {
+    setup('Admin')
+    renderAt('/w/w1')
+    await screen.findByRole('navigation', { name: 'Workspace' })
+    const open = screen.getByRole('button', { name: 'Open navigation' })
+    expect(open).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(open)
+    expect(open).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(screen.getByRole('link', { name: 'Projects' }))
+    await waitFor(() => expect(open).toHaveAttribute('aria-expanded', 'false'))
+    await userEvent.click(screen.getByRole('button', { name: /Collapse/ }))
+    expect(localStorage.getItem('wn.sidebar')).toBe('collapsed')
+  })
+
+  it('switches between light and dark mode and remembers the choice', async () => {
+    setup('Admin')
+    document.documentElement.setAttribute('data-theme', 'light')
+    renderAt('/w/w1')
+    const toggle = await screen.findByRole('button', { name: 'Dark mode' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(toggle)
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+    expect(localStorage.getItem('wn.theme')).toBe('dark')
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(toggle)
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light')
+    expect(localStorage.getItem('wn.theme')).toBe('light')
+  })
+
+  it('shows an empty-state hint instead of blank panels on a new workspace', async () => {
+    setup('Admin')
+    renderAt('/w/w1')
+    expect(await screen.findByText('No work yet')).toBeInTheDocument()
+    expect(screen.getByText('Nothing is overdue')).toBeInTheDocument()
   })
 })
