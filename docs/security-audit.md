@@ -9,7 +9,7 @@ Scope: the WorkNest API, Identity/session handling, the nginx edge, the SPA and 
 | Critical | 0 | 0 | 0 |
 | High | 0 | 0 | 0 |
 | Medium | 9 | 8 | 1 (deployment default) |
-| Low | 6 | 3 | 3 (accepted) |
+| Low | 6 | 4 | 2 (accepted) |
 
 ## Findings
 
@@ -28,7 +28,7 @@ Scope: the WorkNest API, Identity/session handling, the nginx edge, the SPA and 
 | 11 | Low | No security-event logging. | Fixed: warnings for 401/403/429/413 and rejected CSRF (path only, never query strings or tokens). |
 | 12 | Low | EF Core logged SQL at Information. | Fixed: Warning. |
 | 13 | Low | `style-src 'unsafe-inline'` in the SPA CSP (React inline styles). | Accepted. Scripts remain `'self'` only. |
-| 14 | Low | `AllowedHosts: "*"`. | Accepted; emailed links use the configured `PublicBaseUrl`, not the Host header. Restrict at deployment. |
+| 14 | Low | `AllowedHosts: "*"`. | Fixed: defaults to localhost only; set `AllowedHosts` to the real domain at deployment. |
 | 15 | Low | Compose also publishes the API on 127.0.0.1:8080, bypassing nginx. | Accepted (loopback only). With forwarded-header trust on, a local caller could spoof an address. |
 
 ## Protections: implemented and how they were verified
