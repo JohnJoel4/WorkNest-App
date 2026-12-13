@@ -1,0 +1,9 @@
+title = "WorkNest gitleaks config"
+
+[extend]
+useDefault = true
+
+# Test fixtures use obviously fake passwords for throwaway accounts.
+[allowlist]
+description = "Fake credentials in automated tests"
+paths = ['''backend/tests/.*''', '''frontend/src/.*\.test\.tsx?''']
