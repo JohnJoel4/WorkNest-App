@@ -26,3 +26,5 @@ public sealed record UpdateItemRequest(
     string? Title, string? Description, WorkNest.Domain.Work.WorkItemType? Type, WorkNest.Domain.Work.WorkItemStatus? Status,
     WorkNest.Domain.Work.Priority? Priority, Guid? AssigneeId, bool ClearAssignee, DateOnly? DueDate, bool ClearDueDate);
 public sealed record CommentRequest(string? Body);
+public sealed record CheckoutPlanRequest(WorkNest.Domain.Billing.Plan Plan);
+public sealed record SimulateRequest(WorkNest.Domain.Billing.Plan Plan, WorkNest.Domain.Billing.SubscriptionStatus Status);

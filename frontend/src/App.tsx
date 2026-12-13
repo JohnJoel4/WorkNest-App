@@ -6,6 +6,7 @@ import { ConfirmEmailPage, ForgotPasswordPage, LoginPage, RegisterPage, ResetPas
 import { ItemPage } from './pages/ItemPage'
 import { ProjectPage, ProjectsPage, WorkSearchPage } from './pages/ProjectPages'
 import { DevMailboxPage } from './pages/DevMailboxPage'
+import { BillingPage } from './pages/BillingPage'
 import { InboxPage, OverviewPage } from './pages/InsightPages'
 import {
   MembersPage,
@@ -65,6 +66,7 @@ export function AppRoutes() {
           <Route path="mine" element={<WorkSearchPage mine />} />
           <Route path="members" element={<MembersPage />} />
           <Route path="teams" element={<TeamsPage />} />
+          <Route path="billing" element={<BillingPage />} />
           <Route path="settings" element={<WorkspaceSettingsPage />} />
         </Route>
       </Route>

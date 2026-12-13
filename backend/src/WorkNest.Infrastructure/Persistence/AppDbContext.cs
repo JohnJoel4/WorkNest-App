@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using WorkNest.Application.Abstractions;
 using WorkNest.Domain;
+using WorkNest.Domain.Billing;
 using WorkNest.Domain.Tenancy;
 using WorkNest.Domain.Work;
 using WorkNest.Infrastructure.Email;
@@ -24,6 +25,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     public DbSet<Comment> Comments { get; set; } = null!;
     public DbSet<ActivityEntry> Activity { get; set; } = null!;
     public DbSet<Notification> Notifications { get; set; } = null!;
+    public DbSet<Subscription> Subscriptions { get; set; } = null!;
+    public DbSet<StripeEventRecord> StripeEvents { get; set; } = null!;
     public DbSet<DevEmail> DevEmails { get; set; } = null!;
 
     /// <summary>Evaluated per query by the global filter. Guid.Empty matches nothing, so a missing tenant fails closed.</summary>

@@ -55,6 +55,9 @@ CI runs the same checks plus dependency vulnerability audits, a secret scan and 
 ## Configuration
 All environment-specific values come from environment variables; see [.env.example](.env.example). Secrets are never committed. Stripe, email, domains and hosting are configuration only, so they can be added later without code changes ([ADR 0007](docs/adr/0007-configuration-and-deferred-activities.md)).
 
+## Billing (Stripe test mode)
+Billing is off until configured: with no key every workspace runs on the Free plan. To try real Stripe Checkout, create test-mode products and prices in the Stripe dashboard and set `Billing__SecretKey` (an `sk_test_` key; live keys are refused), `Billing__Prices__Pro`, `Billing__Prices__Business` and `Billing__WebhookSecret`. Point a webhook endpoint at `/api/v1/webhooks/stripe` (or use `stripe listen --forward-to localhost:8080/api/v1/webhooks/stripe`) for the events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted` and `invoice.payment_failed`. In Development the Billing page also has a simulator that exercises the same webhook handler without Stripe. Design notes: [ADR 0005](docs/adr/0005-billing-and-entitlements.md).
+
 ## Documentation
 - [Product brief](docs/product-brief.md)
 - [Requirements](docs/requirements.md)
@@ -65,4 +68,4 @@ All environment-specific values come from environment variables; see [.env.examp
 - [Security policy](SECURITY.md)
 
 ## License
-Not yet chosen. This is a private repository; all rights reserved by the owner.
+MIT, see [LICENSE](LICENSE).

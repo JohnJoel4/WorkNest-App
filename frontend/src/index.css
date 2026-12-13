@@ -78,3 +78,4 @@ button[aria-pressed='true'] { background: var(--primary); color: var(--primary-t
 .trend-bar { flex: 1; min-height: 2px; border-radius: 2px 2px 0 0; } .trend-bar.created, .legend.created { background: var(--primary); } .trend-bar.completed, .legend.completed { background: #2f855a; }
 .legend { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 2px; margin: 0 0.3rem 0 0.6rem; }
 li.unread { border-left: 3px solid var(--primary); padding-left: 0.6rem; } li.read { opacity: 0.7; }
+.card.current { border-color: var(--primary); }

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using WorkNest.Application.Billing;
 using WorkNest.Application.Tenancy;
 using WorkNest.Application.Work;
 
@@ -19,6 +20,9 @@ public static class DependencyInjection
         services.AddScoped<CommentService>();
         services.AddScoped<NotificationService>();
         services.AddScoped<DashboardService>();
+        services.AddScoped<EntitlementService>();
+        services.AddScoped<BillingService>();
+        services.AddScoped<StripeWebhookService>();
         return services;
     }
 }

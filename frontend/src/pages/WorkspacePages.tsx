@@ -67,6 +67,7 @@ export function WorkspaceLayout() {
         <NavLink to="work">All work</NavLink>
         <NavLink to="members">Members</NavLink>
         <NavLink to="teams">Teams</NavLink>
+        {atLeast(data.role, 'Admin') && <NavLink to="billing">Billing</NavLink>}
         {atLeast(data.role, 'Admin') && <NavLink to="settings">Settings</NavLink>}
       </nav>
       <Outlet context={{ workspace: data, reloadWorkspace: reload, inboxChanged: () => setInboxTick((t) => t + 1) } satisfies WorkspaceCtx} />

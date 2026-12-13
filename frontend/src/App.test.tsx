@@ -231,3 +231,85 @@ describe('insights', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Mark all as read' })).toBeDisabled())
   })
 })
+
+describe('billing', () => {
+  const owner = { id: 'w1', name: 'Acme', slug: 'acme', role: 'Owner', createdAt: '2026-01-01T00:00:00Z' }
+  const plans = [
+    { plan: 'Free', seats: 5, projects: 3, workItems: 500, unitAmountCents: 0, currency: 'usd', purchasable: false },
+    { plan: 'Pro', seats: 25, projects: 50, workItems: null, unitAmountCents: 1200, currency: 'usd', purchasable: true },
+    { plan: 'Business', seats: null, projects: null, workItems: null, unitAmountCents: 2400, currency: 'usd', purchasable: true },
+  ]
+  const free = {
+    plan: 'Free', effectivePlan: 'Free', status: 'None', cancelAtPeriodEnd: false, currentPeriodEnd: null,
+    usage: { seats: 5, projects: 1, workItems: 10 }, limits: plans[0], plans, stripeConfigured: true, hasCustomer: false,
+  }
+
+  function setup(role: string, status: unknown = free) {
+    routes['GET /api/v1/auth/me'] = () => ({ body: me })
+    routes['GET /api/v1/workspaces/w1'] = () => ({ body: { ...owner, role } })
+    routes['GET /api/v1/workspaces/w1/billing'] = () => ({ body: status })
+    routes['GET /api/v1/workspaces/w1/notifications?unread=true'] = () => ({ body: { items: [], unread: 0 } })
+  }
+
+  it('shows plan, usage and prices and starts checkout for owners', async () => {
+    setup('Owner')
+    let sent: unknown
+    routes['POST /api/v1/workspaces/w1/billing/checkout'] = (init) => { sent = JSON.parse(String(init?.body)); return { body: { url: 'about:blank#checkout' } } }
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    renderAt('/w/w1/billing')
+    expect(await screen.findByText('Plan: Free')).toBeInTheDocument()
+    expect(screen.getByText(/\$12\.00/)).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Members and invitations used' })).toHaveAttribute('aria-valuenow', '5')
+    await userEvent.click(screen.getByRole('button', { name: 'Upgrade to Pro' }))
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('about:blank#checkout'))
+    expect(sent).toEqual({ plan: 'Pro' })
+  })
+
+  it('does not offer upgrades to admins', async () => {
+    setup('Admin')
+    renderAt('/w/w1/billing')
+    expect(await screen.findByText('Plan: Free')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Upgrade to/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Only the workspace owner can change the plan.')).toBeInTheDocument()
+  })
+
+  it('hides the billing tab from plain members', async () => {
+    routes['GET /api/v1/auth/me'] = () => ({ body: me })
+    routes['GET /api/v1/workspaces/w1'] = () => ({ body: { ...owner, role: 'Member' } })
+    routes['GET /api/v1/workspaces/w1/notifications?unread=true'] = () => ({ body: { items: [], unread: 0 } })
+    routes['GET /api/v1/workspaces/w1/dashboard'] = () => ({ body: { open: 0, done: 0, overdue: 0, dueSoon: 0, unassigned: 0, completedLast7Days: 0, byStatus: [], openByPriority: [], openByType: [], workload: [], trend: [], overdueItems: [] } })
+    routes['GET /api/v1/workspaces/w1/projects'] = () => ({ body: [] })
+    renderAt('/w/w1')
+    await screen.findByRole('navigation', { name: 'Workspace' })
+    expect(screen.queryByRole('link', { name: 'Billing' })).not.toBeInTheDocument()
+  })
+
+  it('warns about failed payments and offers the billing portal', async () => {
+    setup('Owner', { ...free, plan: 'Pro', effectivePlan: 'Pro', status: 'PastDue', hasCustomer: true, limits: plans[1], currentPeriodEnd: '2027-01-01T00:00:00Z' })
+    renderAt('/w/w1/billing')
+    expect(await screen.findByText(/last payment failed/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Manage billing' })).toBeInTheDocument()
+  })
+
+  it('shows the checkout result banners', async () => {
+    setup('Owner')
+    renderAt('/w/w1/billing?checkout=cancelled')
+    expect(await screen.findByText(/Nothing was charged/)).toBeInTheDocument()
+  })
+
+  it('points to the plans page when a limit is reached', async () => {
+    routes['GET /api/v1/auth/me'] = () => ({ body: me })
+    routes['GET /api/v1/workspaces/w1'] = () => ({ body: { ...owner, role: 'Admin' } })
+    routes['GET /api/v1/workspaces/w1/notifications?unread=true'] = () => ({ body: { items: [], unread: 0 } })
+    routes['GET /api/v1/workspaces/w1/projects?includeArchived=true'] = () => ({ body: [] })
+    routes['GET /api/v1/workspaces/w1/projects'] = () => ({ body: [] })
+    routes['POST /api/v1/workspaces/w1/projects'] = () => ({ status: 402, body: { title: 'Your plan allows 3 active projects. Archive one or upgrade.', code: 'plan_limit_reached' } })
+    renderAt('/w/w1/projects')
+    await userEvent.type(await screen.findByLabelText(/key/i), 'ABC')
+    await userEvent.type(screen.getByLabelText(/^name/i), 'Fourth')
+    await userEvent.click(screen.getByRole('button', { name: /create/i }))
+    expect(await screen.findByText(/allows 3 active projects/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View plans' })).toHaveAttribute('href', '/w/w1/billing')
+  })
+})

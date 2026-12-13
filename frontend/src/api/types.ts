@@ -42,3 +42,11 @@ export interface Dashboard {
 }
 export interface NotificationDto { id: string; kind: string; message: string; workItemId: string; itemKey: string; actorName: string | null; createdAt: string; readAt: string | null }
 export interface NotificationList { items: NotificationDto[]; unread: number }
+
+export type PlanName = 'Free' | 'Pro' | 'Business'
+export type SubscriptionStatus = 'None' | 'Incomplete' | 'Trialing' | 'Active' | 'PastDue' | 'Canceled'
+export interface PlanInfo { plan: PlanName; seats: number | null; projects: number | null; workItems: number | null; unitAmountCents: number; currency: string; purchasable: boolean }
+export interface BillingStatus {
+  plan: PlanName; effectivePlan: PlanName; status: SubscriptionStatus; cancelAtPeriodEnd: boolean; currentPeriodEnd: string | null
+  usage: { seats: number; projects: number; workItems: number }; limits: PlanInfo; plans: PlanInfo[]; stripeConfigured: boolean; hasCustomer: boolean
+}

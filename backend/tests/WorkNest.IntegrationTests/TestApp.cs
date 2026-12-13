@@ -1,4 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using WorkNest.Application.Billing;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -18,7 +21,14 @@ public sealed class TestApp : WebApplicationFactory<Program>, IAsyncLifetime
         Environment.GetEnvironmentVariable("WN_TEST_DB")
         ?? throw new InvalidOperationException("Set WN_TEST_DB to a PostgreSQL connection string that may create databases.");
 
+    public string ConnectionString => new NpgsqlConnectionStringBuilder(_adminConnection) { Database = _dbName }.ConnectionString;
+
     public int AuthPermitPerMinute { get; init; } = 1000;
+
+    public const string WebhookSecret = "whsec_test_only_secret";
+
+    /// <summary>Stands in for Stripe so checkout, portal and seat updates can be asserted without a network.</summary>
+    public FakeBillingGateway Billing { get; } = new();
 
     public async Task InitializeAsync() => await ExecuteAdminAsync($"CREATE DATABASE \"{_dbName}\"");
 
@@ -35,6 +45,10 @@ public sealed class TestApp : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Default", cs);
         builder.UseSetting("Database:MigrateOnStartup", "true");
+        builder.UseSetting("Billing:WebhookSecret", WebhookSecret);
+        builder.UseSetting("Billing:Prices:Pro", "price_pro");
+        builder.UseSetting("Billing:Prices:Business", "price_business");
+        builder.ConfigureServices(services => services.Replace(ServiceDescriptor.Singleton<IBillingGateway>(Billing)));
         builder.UseSetting("RateLimiting:AuthPermitPerMinute", AuthPermitPerMinute.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
@@ -153,4 +167,34 @@ public sealed partial class ApiClient(HttpClient http)
 
     [GeneratedRegex(@"https?://\S+")]
     private static partial Regex LinkPattern();
+}
+
+
+public sealed class FakeBillingGateway : IBillingGateway
+{
+    public bool Configured { get; set; } = true;
+    public bool IsConfigured => Configured;
+    public List<CheckoutRequest> Checkouts { get; } = [];
+    public List<(string Subscription, int Seats)> SeatUpdates { get; } = [];
+    public bool FailSeatUpdates { get; set; }
+
+    public Task<string> CreateCheckoutSessionAsync(CheckoutRequest request, CancellationToken ct)
+    {
+        Checkouts.Add(request);
+        return Task.FromResult($"https://checkout.test/session/{request.Plan}");
+    }
+
+    public Task<string> CreatePortalSessionAsync(string customerId, string returnUrl, CancellationToken ct) =>
+        Task.FromResult($"https://portal.test/{customerId}");
+
+    public Task UpdateSeatsAsync(string subscriptionId, int seats, CancellationToken ct)
+    {
+        if (FailSeatUpdates)
+        {
+            throw new InvalidOperationException("stripe down");
+        }
+
+        SeatUpdates.Add((subscriptionId, seats));
+        return Task.CompletedTask;
+    }
 }

@@ -26,6 +26,10 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB:-worknest};Username=${POSTGRES_USER:-worknest};Password=${POSTGRES_PASSWORD}
+      Billing__SecretKey: ${Billing__SecretKey:-}
+      Billing__WebhookSecret: ${Billing__WebhookSecret:-}
+      Billing__Prices__Pro: ${Billing__Prices__Pro:-}
+      Billing__Prices__Business: ${Billing__Prices__Business:-}
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
 
