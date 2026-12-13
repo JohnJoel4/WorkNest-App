@@ -3,11 +3,13 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { ApiError, post } from '../api/client'
 import { useAuth } from '../auth/useAuth'
 import { fieldError, useAction } from '../components/hooks'
+import { ThemeToggle } from '../components/ThemeToggle'
 import { ErrorNote, Field } from '../components/ui'
 
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <main className="auth-shell">
+      <div className="auth-theme"><ThemeToggle /></div>
       <div className="auth-box">
         <div className="brand"><span className="brand-mark" aria-hidden>W</span><span>WorkNest</span></div>
         <section className="card auth-card">

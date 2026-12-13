@@ -80,7 +80,12 @@ export function EmptyState({ icon = 'spark', title, children, action }: { icon?:
 }
 
 export function Loading({ label = 'Loading…' }: { label?: string }) {
-  return <p className="loading muted" role="status"><span className="spinner" aria-hidden="true" /> {label}</p>
+  return (
+    <div className="loading" role="status">
+      <span className="sr-only">{label}</span>
+      <div className="skeleton-stack" aria-hidden="true"><span className="skeleton" style={{ width: '38%', height: '1.6rem' }} /><span className="skeleton" style={{ width: '62%' }} /><span className="skeleton" style={{ width: '100%', height: '5rem' }} /><span className="skeleton" style={{ width: '100%', height: '5rem' }} /></div>
+    </div>
+  )
 }
 
 export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
