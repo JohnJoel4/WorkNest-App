@@ -7,6 +7,7 @@ COPY backend/src/WorkNest.Application/*.csproj ./backend/src/WorkNest.Applicatio
 COPY backend/src/WorkNest.Infrastructure/*.csproj ./backend/src/WorkNest.Infrastructure/
 COPY backend/src/WorkNest.Api/*.csproj ./backend/src/WorkNest.Api/
 RUN dotnet restore backend/src/WorkNest.Api/WorkNest.Api.csproj
+COPY backend/.editorconfig ./backend/
 COPY backend/src ./backend/src
 RUN dotnet publish backend/src/WorkNest.Api/WorkNest.Api.csproj -c Release -o /app --no-restore
 
