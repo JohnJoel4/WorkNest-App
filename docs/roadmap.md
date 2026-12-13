@@ -1,6 +1,6 @@
 # WorkNest Roadmap and Milestone Gates
 
-Version 1.2 · 2026-12-13 · Status: Milestone 0 in review (CI unverified, see below); Gates 1 to 4 pending approval.
+Version 1.3 · 2026-12-13 · Status: Milestone 0 complete and CI verified; Milestone 1 (identity, tenancy, roles) in review; later milestones proceed in order.
 Effort and timing figures are estimates, not measurements.
 
 ## 1. Context
@@ -116,3 +116,9 @@ Every gate ends with a pull request (or an update to the open one) and a written
 ## 5. Inputs from the owner (not committed to the repository)
 - Stripe test-mode secret key, webhook secret and test price IDs, supplied as local environment variables before Gate 3 verification.
 - Optional Supabase project connection string for the migration check described in `supabase-migration.md`.
+
+## Milestone 1 status: identity, tenancy, roles
+
+Delivered: registration with email confirmation, cookie sessions with CSRF protection, lockout and rate limiting, password reset and change, sign out everywhere, profile; workspaces, members, role rules (Owner, Admin, Member, Guest), last-owner protection, invitations (hashed single-use tokens), teams; tenant isolation through global query filters and 404 for non-members; React screens for all of it; initial EF Core migration.
+
+Verified locally: backend 42 tests (15 unit, 5 architecture, 22 integration against PostgreSQL 16), frontend 7 tests plus lint, typecheck and build, and a real-browser run through register, confirm, sign in, create workspace and team, and sign out. Known limits: the dev mailbox replaces a real email provider (ADR 0007); no MFA yet (Tier B).

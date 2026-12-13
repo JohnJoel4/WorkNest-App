@@ -14,3 +14,13 @@ indent_size = 2
 [tests/**.cs]
 # Descriptive snake_case test names are intentional.
 dotnet_diagnostic.CA1707.severity = none
+
+[*.cs]
+# Public API shape rules that add noise for an application (not a library).
+dotnet_diagnostic.CA1716.severity = none
+dotnet_diagnostic.CA1848.severity = suggestion
+dotnet_diagnostic.CA2007.severity = none
+
+[**/Migrations/*.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none
