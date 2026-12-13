@@ -27,6 +27,12 @@ public interface IAppDbContext
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Atomically reserves the next item number of a project of the current workspace.</summary>
+    /// <summary>
+    /// Starts a transaction that holds a per-workspace lock until committed or disposed, so a limit check and the
+    /// insert it guards cannot interleave with another request for the same workspace.
+    /// </summary>
+    Task<IExclusiveScope> BeginExclusiveAsync(Guid workspaceId, CancellationToken cancellationToken = default);
+
     Task<int> ReserveItemNumberAsync(Guid projectId, CancellationToken cancellationToken = default);
 }
 
@@ -67,4 +73,9 @@ public sealed class AppOptions
     public string PublicBaseUrl { get; set; } = "http://localhost:3000";
 
     public int InvitationLifetimeDays { get; set; } = 7;
+}
+
+public interface IExclusiveScope : IAsyncDisposable
+{
+    Task CommitAsync(CancellationToken cancellationToken = default);
 }

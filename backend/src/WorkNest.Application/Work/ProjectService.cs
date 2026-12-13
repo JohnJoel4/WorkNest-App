@@ -41,6 +41,7 @@ public sealed partial class ProjectService(IAppDbContext db, WorkspaceAccess acc
         }
 
         name = ValidateName(name);
+        await using var exclusive = await db.BeginExclusiveAsync(access.WorkspaceId, ct);
         await entitlements.EnsureCanCreateProjectAsync(access.WorkspaceId, ct);
         if (await db.Projects.AnyAsync(p => p.Key == key, ct))
         {
@@ -60,6 +61,7 @@ public sealed partial class ProjectService(IAppDbContext db, WorkspaceAccess acc
         };
         db.Projects.Add(project);
         await db.SaveChangesAsync(ct);
+        await exclusive.CommitAsync(ct);
         return ToDto(project, new Dictionary<Guid, (int, int)>());
     }
 

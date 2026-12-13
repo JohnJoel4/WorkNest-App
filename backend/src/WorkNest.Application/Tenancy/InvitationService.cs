@@ -44,6 +44,7 @@ public sealed class InvitationService(
             throw new ConflictException("already_member", "That person is already a member of this workspace.");
         }
 
+        await using var exclusive = await db.BeginExclusiveAsync(workspaceId, ct);
         var now = clock.GetUtcNow();
         var open = await db.Invitations
             .Where(i => i.WorkspaceId == workspaceId && i.Email == normalized && i.AcceptedAt == null && i.RevokedAt == null)
@@ -72,6 +73,7 @@ public sealed class InvitationService(
         };
         db.Invitations.Add(invitation);
         await db.SaveChangesAsync(ct);
+        await exclusive.CommitAsync(ct);
 
         var workspace = await db.Workspaces.AsNoTracking().FirstAsync(w => w.Id == workspaceId, ct);
         var link = $"{options.Value.PublicBaseUrl.TrimEnd('/')}/invitations/accept?token={token}";
@@ -108,6 +110,7 @@ public sealed class InvitationService(
             throw new ForbiddenException("This invitation was sent to a different email address.", "invitation_email_mismatch");
         }
 
+        await using var exclusive = await db.BeginExclusiveAsync(invitation.WorkspaceId, ct);
         var now = clock.GetUtcNow();
         var already = await db.Memberships.AnyAsync(
             m => m.WorkspaceId == invitation.WorkspaceId && m.UserId == me.Id, ct);
@@ -126,6 +129,7 @@ public sealed class InvitationService(
 
         invitation.AcceptedAt = now;
         await db.SaveChangesAsync(ct);
+        await exclusive.CommitAsync(ct);
         await billing.SyncSeatsAsync(invitation.WorkspaceId, ct);
 
         var w = await db.Workspaces.AsNoTracking().FirstAsync(x => x.Id == invitation.WorkspaceId, ct);

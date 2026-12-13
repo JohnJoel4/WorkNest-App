@@ -336,6 +336,31 @@ public sealed class BillingTests : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task Simultaneous_requests_cannot_exceed_a_limit()
+    {
+        var c = await NewWorkspaceAsync();
+        var keys = new[] { "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8" };
+        var codes = await Task.WhenAll(keys.Select(async k => (await c.Owner.PostAsync($"{c.Base}/projects", new { key = k, name = k })).StatusCode));
+        Assert.Equal(3, codes.Count(x => x == HttpStatusCode.Created));
+        Assert.Equal(5, codes.Count(x => x == HttpStatusCode.PaymentRequired));
+
+        // Seats: the Free plan holds 5 including the owner, so 4 of 8 simultaneous invitations fit.
+        var invites = await Task.WhenAll(Enumerable.Range(0, 8).Select(async i =>
+            (await c.Owner.PostAsync($"{c.Base}/invitations", new { email = $"race{i}-{c.Id:N}@example.test", role = "Member" })).StatusCode));
+        Assert.Equal(4, invites.Count(x => x == HttpStatusCode.Created));
+        Assert.Equal(4, invites.Count(x => x == HttpStatusCode.PaymentRequired));
+
+        var project = (await c.Owner.GetJsonAsync($"{c.Base}/projects")).EnumerateArray().First().GetProperty("id").GetGuid();
+        var items = $"{c.Base}/projects/{project}/items";
+        await c.Owner.PostJsonAsync(items, new { type = "Task", title = "seed", priority = "Medium" });
+        await FillItemsAsync(c.Id, project, 495); // 496 of 500
+        var created = await Task.WhenAll(Enumerable.Range(0, 8).Select(async i =>
+            (await c.Owner.PostAsync(items, new { type = "Task", title = $"race {i}", priority = "Medium" })).StatusCode));
+        Assert.Equal(4, created.Count(x => x == HttpStatusCode.Created));
+        Assert.Equal(500, (await c.Owner.GetJsonAsync(c.Billing)).GetProperty("usage").GetProperty("workItems").GetInt32());
+    }
+
+    [Fact]
     public async Task Archiving_a_project_frees_a_slot_on_the_free_plan()
     {
         var c = await NewWorkspaceAsync();
