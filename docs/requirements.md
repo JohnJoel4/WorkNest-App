@@ -31,7 +31,7 @@ Rules:
 - **AUTHZ-2** Every query MUST be scoped by workspace (EF Core global query filter plus tests that attempt cross-tenant access).
 - **AUTHZ-3** Deny by default; effective permission = workspace role ∩ project role ∩ plan entitlement.
 - **AUTHZ-4** A workspace MUST always have at least one Owner.
-- **AUTHZ-5** Role and removal changes take effect within the access-token TTL (≤ 15 min) **[ASSUMPTION]**.
+- **AUTHZ-5** Role changes, removal and password changes take effect on the next request (security-stamp validation on cookie sessions, ADR 0003).
 
 ## 3. Functional requirements: product
 
@@ -129,7 +129,7 @@ Stripe is the system of record for payment, invoices and subscription state. Wor
 - **NFR-SEC-1** OWASP ASVS Level 2 baseline.
 - **NFR-SEC-2** TLS 1.2+, HSTS, encryption at rest; MFA secrets encrypted at field level.
 - **NFR-SEC-3** Adaptive password hashing; breached-password check **[ASSUMPTION]**.
-- **NFR-SEC-4** Short-lived access tokens, rotating refresh tokens in httpOnly Secure SameSite cookies, CSRF protection. Auth provider decided in architecture ADR (ASP.NET Identity recommended).
+- **NFR-SEC-4** ASP.NET Core Identity with httpOnly, Secure, SameSite=Lax cookie sessions (sliding plus absolute expiry), antiforgery tokens on state-changing requests, security-stamp revocation (ADR 0003).
 - **NFR-SEC-5** Rate limiting on auth, write and webhook-adjacent endpoints; lockout with backoff.
 - **NFR-SEC-6** Server-side validation, sanitized rich text, strict CSP, parameterized queries only.
 - **NFR-SEC-7** No secrets in the repository; secret scanning, dependency scanning and static analysis in CI. Separate secrets per environment.

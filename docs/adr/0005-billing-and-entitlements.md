@@ -1,6 +1,6 @@
 # ADR 0005: Stripe billing with a single entitlement service
 
-Status: Proposed (confirmed at Milestone 0 review) · Date: 2026-12-13
+Status: Proposed (pending Milestone 0 approval) · Date: 2026-12-13
 
 ## Context
 Billing is launch-blocking, and plan limits must be enforced server-side. Live Stripe activation is deferred.

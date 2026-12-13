@@ -1,6 +1,6 @@
 # WorkNest Roadmap and Milestone Gates
 
-Version 1.2 · 2026-12-13 · Status: Milestone 0 in review; M1 to M4 pending approval.
+Version 1.2 · 2026-12-13 · Status: Milestone 0 in review (CI unverified, see below); Gates 1 to 4 pending approval.
 Effort and timing figures are estimates, not measurements.
 
 ## 1. Context
@@ -51,13 +51,26 @@ Every gate ends with a pull request (or an update to the open one) and a written
 - Architecture tests enforce the dependency rule Domain ← Application ← Infrastructure ← Api.
 - No secrets in the repository; `.env.example` documents all variables.
 - Compose configuration validates; startup refuses to run without a database password.
-- ADRs 0001 to 0008 are written and reviewed.
+- ADRs 0001 to 0008 are written and reviewed (0003 revised to cookie sessions).
+
+**Verification status (2026-12-13):**
+
+| Criterion | Status |
+|---|---|
+| Backend builds with zero warnings; 8 tests pass | Met (local) |
+| Frontend lint, typecheck, test, build pass; `npm audit` clean | Met (local) |
+| Architecture tests enforce layering | Met |
+| No secrets committed; `.env.example` documents variables | Met |
+| Compose validates and requires a database password | Met |
+| ADRs written; 0003 accepted, others proposed | Met |
+| GitHub Actions CI green | **Unverified.** Jobs queued without a runner; to revisit |
+| Docker images build | **Unverified.** No Docker daemon locally; depends on CI |
 
 ### Gate 1: Identity and tenancy (about 8 hours after approval)
-**Deliverables:** domain model and EF Core migrations for users, workspaces, memberships, invitations; registration with email verification (development mail sink), login, logout, token refresh with rotation, password reset; roles (Owner, Admin, Member, Guest); tenant isolation; rate limiting; audit events for security actions; React sign-in and workspace screens.
+**Deliverables:** domain model and EF Core migrations for users, workspaces, memberships, invitations; registration with email verification (development mail sink), login, logout, cookie sessions with antiforgery protection, password reset, sign out everywhere; roles (Owner, Admin, Member, Guest); tenant isolation; rate limiting; audit events for security actions; React sign-in and workspace screens.
 **Acceptance criteria:**
 - Migrations apply cleanly to an empty local PostgreSQL and roll forward from the prior migration.
-- Passwords hashed with an adaptive algorithm; refresh tokens stored hashed and rotated; cookies httpOnly, Secure outside development, SameSite Strict.
+- Passwords hashed with an adaptive algorithm; session cookies httpOnly, Secure outside local development, SameSite Lax; state-changing requests without a valid antiforgery token are rejected (tested); role or password change invalidates existing sessions (tested).
 - Authorization tests cover every endpoint and role; cross-tenant access attempts return not found or forbidden in automated tests.
 - Auth endpoints rate limited and return generic errors (no user enumeration), verified by tests.
 - Last-Owner protection and invitation expiry covered by tests.
