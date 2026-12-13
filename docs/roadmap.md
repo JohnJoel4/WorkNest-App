@@ -1,0 +1,105 @@
+# WorkNest Roadmap and Milestone Gates
+
+Version 1.2 · 2026-12-13 · Status: Milestone 0 in review; M1 to M4 pending approval.
+Effort and timing figures are estimates, not measurements.
+
+## 1. Context
+
+The 2026-12-14 06:00 Central deadline is for a **private prototype** in this repository, not a public launch. Legal entity, live Stripe activation, domain registration, public deployment and customer onboarding are deferred and must be completable through configuration only (see requirements EXT-1 to EXT-6).
+
+Approved decisions: local PostgreSQL for the prototype with a documented path to Supabase PostgreSQL; Pro $12 and Business $24 per seat per month as temporary Stripe test-mode values; feature branch and pull request only, nothing merged to `main` without owner approval; repository stays private; secrets never committed.
+
+## 2. Realistic scope by Monday
+
+All eleven deliverables at "complete and polished" is not realistic in the time available without compromising security or quality. Scope is therefore tiered.
+
+| Tier | Meaning | Content |
+|---|---|---|
+| **A** | Committed; each gate's criteria must pass | Foundation and CI; identity and tenancy; projects, work items, comments, list and board; entitlements and Stripe test-mode integration; React flows for these; tests; Docker; documentation and diagrams |
+| **B** | Stretch, only if Tier A gates are green | TOTP MFA, in-app notifications, dashboard, audit log, subtasks, soft delete with restore, "My work" |
+| **C** | Scheduled after the prototype | Email provider, search, export, privacy requests, @mentions, Stripe test-clock lifecycle suite, dunning and downgrade polish, accessibility pass, browser end-to-end tests, observability stack, deploy pipeline, load test, security review |
+
+Rule: if time runs short, UI breadth and polish are cut. Tests, authorization checks, tenant isolation and webhook idempotency are never cut.
+
+Estimated effort for a complete, polished prototype: 30 to 40 working days of conventional effort; roughly 3 to 4 weeks beyond the Monday slice, with wide uncertainty. Production preparation is a further 2 to 3 weeks and is scheduled by the owner.
+
+### Deliverable status targets for Monday
+
+| # | Deliverable | Target |
+|---|---|---|
+| 1 | React frontend | Partial: core screens clean and consistent, not fully polished |
+| 2 | ASP.NET Core backend and APIs | Yes, Tier A scope |
+| 3 | PostgreSQL with EF Core migrations | Yes, verified on local PostgreSQL |
+| 4 | Authentication, roles, permissions | Yes; MFA is Tier B |
+| 5 | Project, task and issue management | Yes |
+| 6 | Comments, notifications, dashboard | Comments yes; notifications and dashboard Tier B |
+| 7 | Stripe test-mode billing | Partial: see Gate 3; real Stripe API calls verified only by the owner with test keys |
+| 8 | Security controls and automated tests | Yes, for Tier A code |
+| 9 | Docker and CI/CD | Yes; deploy pipeline is Tier C |
+| 10 | Documentation and diagrams | Yes |
+| 11 | Code in the private repository | Yes, as pull requests for owner merge |
+
+## 3. Milestones and gates
+
+Every gate ends with a pull request (or an update to the open one) and a written status of what passed and what did not. Work on the next milestone may proceed on the same feature branch while a gate is pending; nothing merges to `main` without approval.
+
+### Milestone 0: Foundation (review requested with this PR)
+**Deliverables:** repository scaffolding; .NET 10 layered solution with health endpoints, security headers and database wiring; React + TypeScript app shell; Docker Compose; CI (build, test, lint, dependency audit, secret scan, image build); Dependabot; ADRs; documentation; Supabase migration guide.
+**Acceptance criteria:**
+- `dotnet build` has zero warnings (warnings are errors); backend tests pass.
+- Frontend lint, typecheck, tests and build pass.
+- Architecture tests enforce the dependency rule Domain ← Application ← Infrastructure ← Api.
+- No secrets in the repository; `.env.example` documents all variables.
+- Compose configuration validates; startup refuses to run without a database password.
+- ADRs 0001 to 0008 are written and reviewed.
+
+### Gate 1: Identity and tenancy (about 8 hours after approval)
+**Deliverables:** domain model and EF Core migrations for users, workspaces, memberships, invitations; registration with email verification (development mail sink), login, logout, token refresh with rotation, password reset; roles (Owner, Admin, Member, Guest); tenant isolation; rate limiting; audit events for security actions; React sign-in and workspace screens.
+**Acceptance criteria:**
+- Migrations apply cleanly to an empty local PostgreSQL and roll forward from the prior migration.
+- Passwords hashed with an adaptive algorithm; refresh tokens stored hashed and rotated; cookies httpOnly, Secure outside development, SameSite Strict.
+- Authorization tests cover every endpoint and role; cross-tenant access attempts return not found or forbidden in automated tests.
+- Auth endpoints rate limited and return generic errors (no user enumeration), verified by tests.
+- Last-Owner protection and invitation expiry covered by tests.
+- CI green; no high or critical findings from dependency audit.
+
+### Gate 2: Work management (about 20 hours after approval)
+**Deliverables:** projects and project membership; work items (task, bug, story) with project-scoped keys, status, priority, assignee, due date, labels; comments; list and board views; optimistic concurrency; React screens for all of these; API contract (OpenAPI).
+**Acceptance criteria:**
+- Every query is workspace-scoped; isolation tests cover each new resource.
+- Item keys are unique per project and never reused (database constraint plus test).
+- Concurrent edit conflict returns a defined error and is covered by a test.
+- Pagination bounded on all list endpoints.
+- Core flows exercised through integration tests against real PostgreSQL; frontend component tests for the main screens.
+
+### Gate 3: Billing and entitlements (about 30 hours after approval)
+**Deliverables:** plan catalog (Free, Pro, Business) in configuration; entitlement service enforcing limits in the backend; Stripe Checkout and Customer Portal session creation; webhook endpoint with signature verification, event persistence, idempotency and out-of-order safety; subscription state machine (free, trialing, active, past_due, canceled, incomplete); seat quantity sync; billing screen.
+**Acceptance criteria:**
+- Invalid or stale webhook signatures are rejected (tested).
+- Replayed and out-of-order events leave state correct (tested).
+- Each plan and subscription state is covered by entitlement tests; limits cannot be bypassed from the API.
+- Subscription becomes active only from a verified webhook, never from a browser redirect.
+- Stripe keys and price IDs come only from configuration; test and live differ by configuration alone.
+- Stated clearly in the status report: which behaviors were verified by fixtures and which require a run against Stripe test mode by the owner.
+
+### Gate 4: Documentation, hardening and handover (about 35 hours after approval)
+**Deliverables:** complete README and setup guide; architecture diagrams (context, layers, data model, billing state machine); security review checklist (ASVS-aligned subset) with findings; Tier B items completed in priority order if time allows; final pull request.
+**Acceptance criteria:**
+- A new developer can run the stack from the README using only `.env.example` and Docker Compose.
+- Security checklist reviewed with no open critical or high findings; known gaps listed explicitly.
+- All CI checks green; test results and coverage reported.
+- Status table of the eleven deliverables is accurate, listing what is complete, partial and deferred.
+
+## 4. Risks to the schedule
+
+| Risk | Mitigation |
+|---|---|
+| Review latency between gates | Target response about 2 hours; branch work continues meanwhile |
+| Stripe and Supabase unreachable from the build environment | Fixture-based webhook tests; owner runs one end-to-end test-mode check |
+| Container images not built in the build environment (no Docker daemon) | CI builds both images on every pull request |
+| Generated-code security regressions | Tests first for auth, tenancy and billing; review at each gate |
+| Scope pressure | Tier rules above; cuts are breadth, never controls |
+
+## 5. Inputs from the owner (not committed to the repository)
+- Stripe test-mode secret key, webhook secret and test price IDs, supplied as local environment variables before Gate 3 verification.
+- Optional Supabase project connection string for the migration check described in `supabase-migration.md`.
