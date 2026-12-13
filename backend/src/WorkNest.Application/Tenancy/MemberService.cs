@@ -1,11 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using WorkNest.Application.Abstractions;
+using WorkNest.Application.Billing;
 using WorkNest.Application.Common;
 using WorkNest.Domain.Tenancy;
 
 namespace WorkNest.Application.Tenancy;
 
-public sealed class MemberService(IAppDbContext db, IUserDirectory users, WorkspaceAccess access)
+public sealed class MemberService(IAppDbContext db, IUserDirectory users, WorkspaceAccess access, BillingService billing)
 {
     public async Task<IReadOnlyList<MemberDto>> ListAsync(CancellationToken ct)
     {
@@ -76,6 +77,7 @@ public sealed class MemberService(IAppDbContext db, IUserDirectory users, Worksp
         await db.WorkItems.Where(i => i.WorkspaceId == workspaceId && i.AssigneeId == userId).ExecuteUpdateAsync(s => s.SetProperty(i => i.AssigneeId, (Guid?)null), ct);
         db.Memberships.Remove(membership);
         await db.SaveChangesAsync(ct);
+        await billing.SyncSeatsAsync(workspaceId, ct);
     }
 
     private async Task<Membership> FindAsync(Guid userId, CancellationToken ct)

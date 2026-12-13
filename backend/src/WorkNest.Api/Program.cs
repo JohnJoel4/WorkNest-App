@@ -106,6 +106,7 @@ api.MapAuthEndpoints();
 api.MapWorkspaceEndpoints();
 api.MapWorkEndpoints();
 api.MapInvitationEndpoints();
+api.MapBillingEndpoints(simulator: app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Billing:EnableSimulator"));
 if (app.Environment.IsDevelopment())
 {
     api.MapDevEndpoints();

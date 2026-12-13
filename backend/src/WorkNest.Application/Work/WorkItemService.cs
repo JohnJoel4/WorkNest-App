@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using WorkNest.Application.Abstractions;
+using WorkNest.Application.Billing;
 using WorkNest.Application.Common;
 using WorkNest.Application.Tenancy;
 using WorkNest.Domain.Tenancy;
@@ -9,7 +10,7 @@ using WorkNest.Domain.Work;
 
 namespace WorkNest.Application.Work;
 
-public sealed partial class WorkItemService(IAppDbContext db, IUserDirectory users, WorkspaceAccess access, TimeProvider clock, NotificationService notifications)
+public sealed partial class WorkItemService(IAppDbContext db, IUserDirectory users, WorkspaceAccess access, TimeProvider clock, NotificationService notifications, EntitlementService entitlements)
 {
     private sealed class Row
     {
@@ -121,6 +122,7 @@ public sealed partial class WorkItemService(IAppDbContext db, IUserDirectory use
         access.Require(WorkspaceRole.Member);
         var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId, ct) ?? throw new NotFoundException("Project not found.");
         EnsureActive(project);
+        await entitlements.EnsureCanCreateItemAsync(access.WorkspaceId, ct);
         var title = ValidateTitle(input.Title);
         var description = ValidateDescription(input.Description);
         await EnsureAssigneeAsync(input.AssigneeId, ct);

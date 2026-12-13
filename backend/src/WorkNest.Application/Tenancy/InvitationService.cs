@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using WorkNest.Application.Abstractions;
+using WorkNest.Application.Billing;
 using WorkNest.Application.Common;
 using WorkNest.Domain.Tenancy;
 
@@ -11,7 +12,8 @@ namespace WorkNest.Application.Tenancy;
 
 public sealed class InvitationService(
     IAppDbContext db, IUserDirectory users, IEmailSender email, ICurrentUser currentUser,
-    WorkspaceAccess access, TimeProvider clock, IOptions<AppOptions> options)
+    WorkspaceAccess access, TimeProvider clock, IOptions<AppOptions> options,
+    EntitlementService entitlements, BillingService billing)
 {
     public async Task<IReadOnlyList<InvitationDto>> ListPendingAsync(CancellationToken ct)
     {
@@ -46,6 +48,11 @@ public sealed class InvitationService(
         var open = await db.Invitations
             .Where(i => i.WorkspaceId == workspaceId && i.Email == normalized && i.AcceptedAt == null && i.RevokedAt == null)
             .ToListAsync(ct);
+        if (!open.Any(i => i.ExpiresAt > now))
+        {
+            await entitlements.EnsureCanAddSeatAsync(workspaceId, alreadyCounted: false, ct); // a re-invite replaces a seat already held
+        }
+
         foreach (var old in open)
         {
             old.RevokedAt = now;
@@ -106,6 +113,7 @@ public sealed class InvitationService(
             m => m.WorkspaceId == invitation.WorkspaceId && m.UserId == me.Id, ct);
         if (!already)
         {
+            await entitlements.EnsureCanAddSeatAsync(invitation.WorkspaceId, alreadyCounted: true, ct);
             db.Memberships.Add(new Membership
             {
                 Id = Guid.NewGuid(),
@@ -118,6 +126,7 @@ public sealed class InvitationService(
 
         invitation.AcceptedAt = now;
         await db.SaveChangesAsync(ct);
+        await billing.SyncSeatsAsync(invitation.WorkspaceId, ct);
 
         var w = await db.Workspaces.AsNoTracking().FirstAsync(x => x.Id == invitation.WorkspaceId, ct);
         var role = await db.Memberships.Where(m => m.WorkspaceId == w.Id && m.UserId == me.Id).Select(m => m.Role).FirstAsync(ct);

@@ -1,6 +1,6 @@
 # ADR 0005: Stripe billing with a single entitlement service
 
-Status: Proposed (pending Milestone 0 approval) · Date: 2026-12-13
+Status: Accepted for the prototype (implemented in Milestone 4) · Date: 2026-12-13
 
 ## Context
 Billing is launch-blocking, and plan limits must be enforced server-side. Live Stripe activation is deferred.
@@ -16,3 +16,12 @@ Billing is launch-blocking, and plan limits must be enforced server-side. Live S
 ## Consequences
 - Predictable, testable enforcement; limits cannot be bypassed from the UI.
 - Requires a reliable background processing mechanism (ADR 0006).
+
+## Implementation notes (Milestone 4)
+- `Subscription` (one row per workspace) and `StripeEventRecord` are deliberately not tenant-filtered because webhooks carry no user context. All application reads filter by workspace explicitly.
+- Webhook: HMAC-SHA256 signature over `timestamp.payload` with a 5-minute tolerance, event id stored first (a unique-key race means a concurrent duplicate is acknowledged, not applied twice), events older than the newest applied one are ignored, and a cancellation of a different subscription cannot cancel the current one. Processing is synchronous inside the request; Stripe retries on failure, and a stored-but-unprocessed event is reprocessed on retry. A daily reconciliation job is not built yet.
+- Effective plan: Active, Trialing and PastDue keep paid limits; Canceled, Incomplete and None fall back to Free. Existing data is never deleted on downgrade; only creating more is blocked (HTTP 402, code `plan_limit_reached`).
+- Limits are checked before insert, so two simultaneous requests at the limit can both succeed once. Accepted for a prototype; a database-level guard can be added before launch.
+- Seat quantity in Stripe follows the member count (best effort; failures are logged and never block membership changes).
+- `StripeGateway` talks to the Stripe REST API with a test-mode secret key only. With no key, billing is off. It has not been run against the real Stripe API from the build environment; the owner verifies it once with test keys (see README, Billing).
+- Development only: `Billing:EnableSimulator` lets the Owner post synthetic subscription events through the same handler, so the upgrade and downgrade flows can be exercised without Stripe.

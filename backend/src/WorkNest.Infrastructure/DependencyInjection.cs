@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using WorkNest.Application.Abstractions;
+using WorkNest.Application.Billing;
+using WorkNest.Infrastructure.Billing;
 using WorkNest.Infrastructure.Email;
 using WorkNest.Infrastructure.Identity;
 using WorkNest.Infrastructure.Persistence;
@@ -55,6 +57,13 @@ public static class DependencyInjection
         services.AddScoped<IUserDirectory, UserDirectory>();
         // Development mailbox; replaced by a real provider through configuration later (ADR 0007).
         services.AddScoped<IEmailSender, DevMailboxEmailSender>();
+
+        services.Configure<BillingOptions>(configuration.GetSection(BillingOptions.Section));
+        services.AddHttpClient<StripeGateway>(c => c.BaseAddress = new Uri("https://api.stripe.com/v1/"));
+        // With no test key configured billing is simply off; a live key is never accepted.
+        services.AddScoped<IBillingGateway>(sp => StripeGateway.IsTestKey(configuration[$"{BillingOptions.Section}:SecretKey"])
+            ? sp.GetRequiredService<StripeGateway>()
+            : new UnconfiguredBillingGateway());
         return services;
     }
 }

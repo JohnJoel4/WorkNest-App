@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using WorkNest.Application.Abstractions;
+using WorkNest.Application.Billing;
 using WorkNest.Application.Common;
 using WorkNest.Application.Tenancy;
 using WorkNest.Domain.Tenancy;
@@ -8,7 +9,7 @@ using WorkNest.Domain.Work;
 
 namespace WorkNest.Application.Work;
 
-public sealed partial class ProjectService(IAppDbContext db, WorkspaceAccess access, TimeProvider clock)
+public sealed partial class ProjectService(IAppDbContext db, WorkspaceAccess access, TimeProvider clock, EntitlementService entitlements)
 {
     [GeneratedRegex("^[A-Z][A-Z0-9]{1,5}$")]
     private static partial Regex KeyPattern();
@@ -40,6 +41,7 @@ public sealed partial class ProjectService(IAppDbContext db, WorkspaceAccess acc
         }
 
         name = ValidateName(name);
+        await entitlements.EnsureCanCreateProjectAsync(access.WorkspaceId, ct);
         if (await db.Projects.AnyAsync(p => p.Key == key, ct))
         {
             throw new ConflictException("project_key_exists", "A project with that key already exists.");

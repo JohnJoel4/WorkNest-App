@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using WorkNest.Domain.Billing;
 using WorkNest.Domain.Tenancy;
 using WorkNest.Domain.Work;
 
@@ -20,6 +21,8 @@ public interface IAppDbContext
     DbSet<Comment> Comments { get; }
     DbSet<ActivityEntry> Activity { get; }
     DbSet<Notification> Notifications { get; }
+    DbSet<Subscription> Subscriptions { get; }
+    DbSet<StripeEventRecord> StripeEvents { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
