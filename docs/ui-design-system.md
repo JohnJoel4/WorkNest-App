@@ -16,3 +16,12 @@ Tables collapse to labelled cards on narrow screens (`.stack-table`, `data-label
 
 ## Dashboard data
 Upcoming deadlines and recent activity are derived in the browser from existing endpoints (`/items?sort=due` and per-project `/activity`); no API changes.
+
+## Themes
+Light and dark palettes are CSS custom properties on `:root` and `:root[data-theme='dark']`; components use tokens only. The toggle (`ThemeToggle`, `theme.ts`) persists the choice in `localStorage` key `wn.theme` and defaults to the system preference. `public/theme-init.js` applies it before first paint (same-origin script, so the CSP is unchanged). Status colours use paired soft/solid tokens that meet WCAG AA contrast in both themes (checked with axe-core).
+
+## Motion
+Durations are 150-250ms (`--dur`, `--ease`): page fade-in, card hover lift, dropdown and modal pop, toast slide, notification badge pop, sidebar width transition, theme cross-fade, loading skeletons. `prefers-reduced-motion` disables animations and transitions. No CSS zoom or scale transforms are used for sizing; the base font is 16px with a 90rem content width.
+
+## Board
+Cards can be dragged between columns (same status update as the card menu, which remains the keyboard alternative).
